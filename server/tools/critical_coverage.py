@@ -28,6 +28,7 @@ CRITICAL = {
     "path sanitizer": f"{PACKAGE}/paths/*",
     "job state machine": f"{PACKAGE}/jobs/state*",
     "streaming-while-downloading state machine": f"{PACKAGE}/streaming/state*",
+    "podcast expiry rules": f"{PACKAGE}/podcasts/expiry*",
 }
 
 _CONDITIONS = re.compile(r"\((\d+)/(\d+)\)")
