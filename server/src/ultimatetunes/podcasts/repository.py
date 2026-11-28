@@ -283,12 +283,13 @@ class PodcastRepository(Repository):
         info: EpisodeInfo | None,
         published_at: str | None,
         discovered_at: str,
+        auto_from: str | None = None,
     ) -> None:
         duration = (info.duration_s if info else None) or item.duration_s
         self.run(
             "INSERT INTO podcast_episodes (id, show_id, yt_video_id, title, description,"
             " list_seq, published_at, duration_ms, yt_thumbnail_url, state, discovered_at,"
-            " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'remote', ?, ?)",
+            " updated_at, auto_from) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'remote', ?, ?, ?)",
             (
                 episode_id,
                 show_id,
@@ -301,6 +302,7 @@ class PodcastRepository(Repository):
                 item.thumbnail.url if item.thumbnail else None,
                 discovered_at,
                 discovered_at,
+                auto_from,
             ),
         )
 

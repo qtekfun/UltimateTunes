@@ -10,12 +10,22 @@ not take them for new ones.
 """
 
 from collections.abc import Mapping
+from datetime import datetime
 
 from ultimatetunes.core.clock import Clock, format_ts
 from ultimatetunes.db.driver import Connection
 from ultimatetunes.ids.uuid7 import new_id
 from ultimatetunes.podcasts.catalog import CatalogShow, EpisodeInfo, ShowEpisode
 from ultimatetunes.podcasts.repository import PodcastRepository, ShowRow
+
+
+def _appeared(show: ShowRow, published: datetime | None, older_only: bool) -> str | None:
+    """The earliest moment a new episode can have appeared; None when it is not new."""
+    if show.refreshed_at is None or older_only:
+        return None
+    if published is None:
+        return show.refreshed_at
+    return max(show.refreshed_at, format_ts(published))
 
 
 def store_page(
@@ -65,6 +75,8 @@ def store_page(
             info=info,
             published_at=None if published is None else format_ts(published),
             discovered_at=now,
+            # Only what appeared since the last check is new: a first page is not.
+            auto_from=_appeared(show, published, older_only),
         )
         added.append(episode_id)
     for offset, item in enumerate(below, start=1):

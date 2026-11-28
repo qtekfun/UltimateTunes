@@ -14,6 +14,7 @@ from typing import Any
 from fastapi import FastAPI
 
 from ultimatetunes.core.services import Services
+from ultimatetunes.podcasts.auto import AutoDownloader
 from ultimatetunes.podcasts.expirer import Expirer
 from ultimatetunes.podcasts.refresh import Refresher
 from ultimatetunes.podcasts.service import podcast_settings
@@ -54,7 +55,13 @@ def with_expiry(inner: Lifespan, expirer: Expirer, interval_s: float) -> Lifespa
 def install(app: FastAPI, services: Services) -> None:
     settings = podcast_settings()
     if settings.podcast_refresh_tick_s > 0:
-        refresher = Refresher(services.db, services.clock, services.podcasts, settings)
+        refresher = Refresher(
+            services.db,
+            services.clock,
+            services.podcasts,
+            settings,
+            auto=AutoDownloader(services.db, services.jobs),
+        )
         app.router.lifespan_context = with_refresh(
             app.router.lifespan_context, refresher, settings.podcast_refresh_tick_s
         )
