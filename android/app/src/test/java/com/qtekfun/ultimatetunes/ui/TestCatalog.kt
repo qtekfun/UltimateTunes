@@ -5,12 +5,14 @@ package com.qtekfun.ultimatetunes.ui
 
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.qtekfun.ultimatetunes.core.api.InMemoryServerConfigSource
+import com.qtekfun.ultimatetunes.core.api.TunesApiFactory
 import com.qtekfun.ultimatetunes.core.api.fake.FakeTunesServer
 import com.qtekfun.ultimatetunes.core.library.CatalogSync
 import com.qtekfun.ultimatetunes.core.library.CatalogSyncResult
 import com.qtekfun.ultimatetunes.core.library.LibraryRepository
 import com.qtekfun.ultimatetunes.core.library.LocalCatalog
 import com.qtekfun.ultimatetunes.core.library.OfflineChanges
+import com.qtekfun.ultimatetunes.core.library.PodcastLibrary
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 
@@ -26,6 +28,9 @@ class TestCatalog : AutoCloseable {
     val repository: LibraryRepository = catalog.repository
     val sync: CatalogSync = catalog.sync
     val changes: OfflineChanges = catalog.changes
+    val podcasts: PodcastLibrary = catalog.podcasts(
+        TunesApiFactory.createPodcasts(TunesApiFactory.httpClient(config), config, testClock)
+    )
 
     /** This catalog after reading the server (the contract examples unless overridden). */
     fun synced(): TestCatalog = apply {

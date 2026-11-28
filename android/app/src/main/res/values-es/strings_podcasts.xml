@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 UltimateTunes contributors -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="library_podcasts">Podcasts</string>
+    <string name="podcasts_empty">Todavía no sigues ningún podcast.</string>
+    <string name="podcast_follow">Seguir</string>
+    <string name="podcast_unfollow">Dejar de seguir</string>
+    <string name="podcast_auto_download">Descargar episodios nuevos</string>
+    <string name="podcast_more">Más episodios</string>
+    <string name="podcast_minutes">%1$d min</string>
+    <string name="podcast_played">Escuchado</string>
+</resources>

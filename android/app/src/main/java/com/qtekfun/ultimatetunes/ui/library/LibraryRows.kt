@@ -176,6 +176,7 @@ internal fun EmptyList(filter: LibraryFilter, onPhoneOnly: Boolean) {
     val message = when {
         onPhoneOnly -> R.string.library_nothing_on_phone
         filter == LibraryFilter.PLAYLISTS -> R.string.playlists_empty
+        filter == LibraryFilter.PODCASTS -> R.string.podcasts_empty
         else -> R.string.library_empty
     }
     MessageState(message = stringResource(message), icon = R.drawable.ic_library)

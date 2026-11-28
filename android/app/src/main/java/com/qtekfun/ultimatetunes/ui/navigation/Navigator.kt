@@ -7,6 +7,7 @@ import androidx.compose.runtime.Immutable
 import com.qtekfun.ultimatetunes.core.api.model.AlbumId
 import com.qtekfun.ultimatetunes.core.api.model.ArtistId
 import com.qtekfun.ultimatetunes.core.api.model.PlaylistId
+import com.qtekfun.ultimatetunes.core.api.model.PodcastShowId
 import com.qtekfun.ultimatetunes.core.api.model.SongId
 import com.qtekfun.ultimatetunes.ui.model.TrackTile
 
@@ -22,6 +23,7 @@ data class Navigator(
     val openArtist: (ArtistId) -> Unit = {},
     val openPlaylist: (PlaylistId) -> Unit = {},
     val openStation: (SongId) -> Unit = {},
+    val openShow: (PodcastShowId) -> Unit = {},
     /** The Charts list (from Home). */
     val openCharts: () -> Unit = {},
     /** A page every tab can open ([LibraryPage]). */
