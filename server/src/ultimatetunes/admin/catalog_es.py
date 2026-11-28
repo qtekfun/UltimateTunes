@@ -537,4 +537,23 @@ ES: dict[str, str] = {
     "Size limit turned off.": "Límite de tamaño desactivado.",
     "The maximum size must be a number of GiB": "El tamaño máximo debe ser un número de GiB",
     "The grace period must be 0 to 3650 days": "El periodo de gracia debe ser de 0 a 3650 días",
+    # Podcast expiry (T43)
+    "Podcast episodes": "Episodios de podcasts",
+    "A downloaded episode is freed some days after every follower of its show played it, or when"
+    " it was downloaded long ago. Over the size limit, the oldest downloads go first. An episode"
+    " someone keeps is never freed, and a freed one can be downloaded again. This limit is"
+    " separate from the music one.": (
+        "Un episodio descargado se libera unos días después de que lo hayan escuchado todos los"
+        " seguidores del programa, o cuando se descargó hace mucho. Por encima del límite de"
+        " tamaño, se van primero las descargas más antiguas. Un episodio que alguien conserva"
+        " nunca se libera, y uno liberado se puede volver a descargar. Este límite es aparte del"
+        " de la música."
+    ),
+    "Days after everyone played it": "Días desde que todos lo han escuchado",
+    "Maximum days since downloaded": "Máximo de días desde la descarga",
+    "Podcast expiry saved. It is checked every few minutes.": (
+        "Caducidad de los podcasts guardada. Se comprueba cada pocos minutos."
+    ),
+    "The days after playing must be 0 to 3650": ("Los días tras escucharlo deben ser de 0 a 3650"),
+    "The maximum age must be 1 to 3650 days": "La antigüedad máxima debe ser de 1 a 3650 días",
 }

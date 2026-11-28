@@ -610,7 +610,7 @@ Reports in `docs/spikes/`. Where two reports disagreed, the text below is the de
 - 2026-11-28 (T35): playlist, favourite and play changes are queued on the phone and replayed by song id. A playlist over 1,000 songs is reordered by moving songs to the end, so a failure midway loses none. `createPlaylist`, `updatePlaylist` and `scrobble` are not retried by the HTTP client. Songs the server refuses are skipped and reported; changes to a playlist deleted on the server are dropped with a notice. A refused account keeps the queue. Offline mode holds changes.
 
 ### Taken — podcast expiry numbers (T43, 2026-11-28)
-- The design left the numbers open. Defaults: freed 7 days after every follower played it, 90 days after the download, no size limit until one is set. A kept episode is never freed. A show nobody follows has no "played" expiry. The days after playing count from the later of the mark and the download. The admin panel form for the numbers is still to come.
+- The design left the numbers open. Defaults: freed 7 days after every follower played it, 90 days after the download, no size limit until one is set. A kept episode is never freed. A show nobody follows has no "played" expiry. The days after playing count from the later of the mark and the download. The numbers are edited on the library page of the admin panel.
 
 ### Taken — automatic download (T43, 2026-11-28)
 - A new episode is queued once: a freed, deleted or cancelled one never comes back on its own. One refused by the limits is tried again after a later refresh.

@@ -27,6 +27,7 @@ from ultimatetunes.core.clock import FakeClock, format_ts
 from ultimatetunes.core.services import Services
 from ultimatetunes.errors import InvalidParameter
 from ultimatetunes.library import evict
+from ultimatetunes.podcasts import expirer, expiry
 from ultimatetunes.search.guard import BreakerState
 
 XSS = "<script>alert(1)</script>"
@@ -777,3 +778,78 @@ def test_page_shows_spanish(client: TestClient, admin_csrf: str) -> None:
     assert "Usuarios" in page.text
     assert "Cerrar sesión" in page.text
     assert csrf_of(page.text) == admin_csrf
+
+
+# ---------------------------------------------------------------------- podcast expiry
+
+
+def _save_expiry(client: TestClient, csrf: str, **fields: str) -> tuple[int, str, str]:
+    data = {"csrf": csrf, "played_days": "7", "max_age_days": "90", "max_gib": "", **fields}
+    r = client.post("/admin/library/podcasts", data=data)
+    return int(r.status_code), str(r.headers.get("location", "")), str(r.text)
+
+
+def _expiry_policy(client: TestClient) -> expiry.Policy:
+    with services_of(client).db.read() as conn:
+        return expirer.read_policy(conn)
+
+
+def test_save_the_podcast_expiry(client: TestClient, admin_csrf: str, people: People) -> None:
+    assert 'name="played_days" inputmode="numeric" maxlength="4" value="7"' in (
+        client.get("/admin/library").text
+    )
+    assert _save_expiry(client, admin_csrf, played_days="0", max_age_days="30", max_gib="2")[
+        :2
+    ] == (
+        303,
+        "/admin/library?done=podcast_expiry_saved",
+    )
+    assert _expiry_policy(client) == expiry.Policy(0, 30, 2 * 1024 * MIB)
+    page = client.get("/admin/library?done=podcast_expiry_saved").text
+    assert "Podcast expiry saved." in page
+    assert 'name="max_age_days" inputmode="numeric" maxlength="4" value="30"' in page
+    _save_expiry(client, admin_csrf, max_gib="0")
+    assert _expiry_policy(client) == expiry.Policy()
+    with services_of(client).db.read() as conn:
+        entries = AdminRepository(conn).audit_entries("podcasts.expiry", None, 10)
+    assert [entry.actor_user_id for entry in entries] == [people.alice.id] * 2
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("played_days", "-1", "The days after playing must be 0 to 3650"),
+        ("played_days", "", "The days after playing must be 0 to 3650"),
+        ("max_age_days", "0", "The maximum age must be 1 to 3650 days"),
+        ("max_age_days", "3651", "The maximum age must be 1 to 3650 days"),
+        ("max_gib", "lots", "The maximum size must be a number of GiB"),
+    ],
+)
+def test_invalid_podcast_expiry_is_refused(
+    client: TestClient, admin_csrf: str, field: str, value: str, message: str
+) -> None:
+    status, _, body = _save_expiry(client, admin_csrf, **{field: value})
+    assert status == 400
+    assert message in body
+    assert _expiry_policy(client) == expiry.Policy()
+
+
+def test_an_episode_job_is_listed(client: TestClient, admin_csrf: str) -> None:
+    services = services_of(client)
+    now = "2026-10-12T08:00:00.000Z"
+    with services.db.transaction() as conn:
+        conn.execute(
+            "INSERT INTO podcast_shows (id, source, title, created_at, updated_at)"
+            " VALUES ('s1', 'youtube', 'The Tide Show', ?, ?)",
+            (now, now),
+        )
+        conn.execute(
+            "INSERT INTO podcast_episodes (id, show_id, yt_video_id, title, list_seq, state,"
+            " discovered_at, updated_at) VALUES ('e1', 's1', 'aaaaaaaaaaa', 'Spring tides', 1,"
+            " 'remote', ?, ?)",
+            (now, now),
+        )
+        services.jobs.enqueue_episode_in(conn, episode_id="e1", video_id="aaaaaaaaaaa", priority=1)
+    page = client.get("/admin/jobs").text
+    assert "Spring tides" in page
+    assert "The Tide Show" in page
