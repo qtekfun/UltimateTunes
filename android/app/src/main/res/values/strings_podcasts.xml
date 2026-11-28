@@ -19,4 +19,9 @@
     <string name="podcast_server_ready">Ready on the server</string>
     <string name="podcast_chapters">Chapters</string>
     <string name="podcast_open_show">Go to the show</string>
+    <string name="search_music">Music</string>
+    <string name="search_podcasts_hint">Search shows and episodes on YouTube Music.</string>
+    <string name="search_episodes">Episodes</string>
+    <string name="home_continue_listening">Continue listening</string>
+    <string name="home_new_episodes">New episodes</string>
 </resources>
