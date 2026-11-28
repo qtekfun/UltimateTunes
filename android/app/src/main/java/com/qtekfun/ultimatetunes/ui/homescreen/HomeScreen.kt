@@ -81,18 +81,22 @@ fun HomeRoute(
     contentPadding: PaddingValues,
     navigator: Navigator,
     viewModel: HomeViewModel = hiltViewModel(),
-    recommendationsViewModel: RecommendationsViewModel = hiltViewModel()
+    recommendationsViewModel: RecommendationsViewModel = hiltViewModel(),
+    podcastsViewModel: HomePodcastsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val refresh by viewModel.refresher.state.collectAsStateWithLifecycle()
     val recommendations by recommendationsViewModel.state.collectAsStateWithLifecycle()
+    val podcasts by podcastsViewModel.state.collectAsStateWithLifecycle()
     val reload = {
+        podcastsViewModel.load()
         viewModel.refresher.refresh()
         recommendationsViewModel.load()
     }
     HomeScreen(
         state = state,
         recommendations = recommendations,
+        podcasts = podcasts,
         refresh = refresh,
         contentPadding = contentPadding,
         navigator = navigator,
@@ -116,7 +120,8 @@ fun HomeScreen(
     actions: HomeActions,
     modifier: Modifier = Modifier,
     recommendations: RecommendationsContent? = null,
-    refresh: RefreshState = RefreshState()
+    refresh: RefreshState = RefreshState(),
+    podcasts: HomePodcasts = HomePodcasts()
 ) {
     val snackbar = rememberScreenSnackbar()
     ScreenScaffold(
@@ -143,6 +148,7 @@ fun HomeScreen(
 
                     is LoadState.Ready -> {
                         item { QuickAccess(content.value.quickAccess, navigator) }
+                        podcastShelves(podcasts, navigator)
                         // Stations, recommendations and charts all come from the server.
                         if (!offlineMode) {
                             stations(content.value, navigator)

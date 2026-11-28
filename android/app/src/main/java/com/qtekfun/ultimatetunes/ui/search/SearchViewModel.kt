@@ -6,13 +6,17 @@ package com.qtekfun.ultimatetunes.ui.search
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.qtekfun.ultimatetunes.availability.PhoneAvailability
+import com.qtekfun.ultimatetunes.core.api.PodcastsApi
 import com.qtekfun.ultimatetunes.core.api.TunesApi
+import com.qtekfun.ultimatetunes.core.api.model.EpisodeId
+import com.qtekfun.ultimatetunes.core.api.model.PodcastShowId
 import com.qtekfun.ultimatetunes.core.library.LibraryRepository
 import com.qtekfun.ultimatetunes.ui.model.AlbumTile
 import com.qtekfun.ultimatetunes.ui.model.ArtistTile
 import com.qtekfun.ultimatetunes.ui.model.LoadError
 import com.qtekfun.ultimatetunes.ui.model.LoadState
 import com.qtekfun.ultimatetunes.ui.model.TrackTile
+import com.qtekfun.ultimatetunes.ui.model.coverUrl
 import com.qtekfun.ultimatetunes.ui.model.loadStateOf
 import com.qtekfun.ultimatetunes.ui.model.toTile
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -39,6 +43,16 @@ data class SearchContent(
     val isEmpty: Boolean get() = artists.isEmpty() && albums.isEmpty() && tracks.isEmpty()
 }
 
+/** One show or episode found on YouTube Music. */
+data class PodcastHit<T>(val id: T, val title: String, val subtitle: String?, val coverUrl: String?)
+
+data class PodcastHits(
+    val shows: List<PodcastHit<PodcastShowId>>,
+    val episodes: List<PodcastHit<EpisodeId>>
+) {
+    val isEmpty: Boolean get() = shows.isEmpty() && episodes.isEmpty()
+}
+
 /** Why the results are only the phone's. */
 enum class SearchNotice { NO_CONNECTION, SERVER_UNREACHABLE, OFFLINE_MODE }
 
@@ -50,7 +64,10 @@ data class SearchUiState(
     /** True while a search runs; the previous results stay on screen meanwhile. */
     val searching: Boolean = false,
     /** Set when the results come from the phone alone. */
-    val notice: SearchNotice? = null
+    val notice: SearchNotice? = null,
+    /** Searching podcasts instead of music; they only come from the server. */
+    val podcasts: Boolean = false,
+    val podcastResults: LoadState<PodcastHits>? = null
 )
 
 /**
@@ -60,12 +77,14 @@ data class SearchUiState(
  * Typing searches after a short pause; the keyboard's search key at once.
  * A search is remembered when it is submitted or one of its results opened.
  */
+@Suppress("TooManyFunctions") // One per action of the screen.
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val api: TunesApi,
     private val library: LibraryRepository,
     private val phone: PhoneAvailability,
-    private val recents: RecentSearchesStore
+    private val recents: RecentSearchesStore,
+    private val podcastsApi: PodcastsApi
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(SearchUiState())
     val state: StateFlow<SearchUiState> = mutableState.asStateFlow()
@@ -90,13 +109,22 @@ class SearchViewModel @Inject constructor(
         mutableState.update { it.copy(query = query) }
         searchJob?.cancel()
         if (query.isBlank()) {
-            mutableState.value = SearchUiState(query = query)
+            mutableState.value =
+                SearchUiState(query = query, podcasts = mutableState.value.podcasts)
             return
         }
         searchJob = viewModelScope.launch {
             delay(DEBOUNCE_MS)
             run(query.trim())
         }
+    }
+
+    /** Switches between music and podcasts, searching the same words again. */
+    fun setPodcasts(on: Boolean) {
+        if (mutableState.value.podcasts == on) return
+        searchJob?.cancel()
+        mutableState.update { SearchUiState(query = it.query, podcasts = on) }
+        search()
     }
 
     /** The keyboard's search key: searches at once and remembers the query. */
@@ -134,6 +162,28 @@ class SearchViewModel @Inject constructor(
 
     private suspend fun run(query: String) {
         mutableState.update { it.copy(searching = true) }
+        if (mutableState.value.podcasts) {
+            runPodcasts(query)
+        } else {
+            runMusic(query)
+        }
+    }
+
+    private suspend fun runPodcasts(query: String) {
+        val found = loadStateOf(podcastsApi.searchPodcasts(query)) { result ->
+            PodcastHits(
+                shows = result.shows.map {
+                    PodcastHit(it.id, it.title, it.author, api.coverUrl(it.coverArt))
+                },
+                episodes = result.episodes.map {
+                    PodcastHit(it.id, it.title, it.showTitle, api.coverUrl(it.coverArt))
+                }
+            )
+        }
+        mutableState.update { it.copy(podcastResults = found, searching = false) }
+    }
+
+    private suspend fun runMusic(query: String) {
         val local = searchPhone(query)
         val now = phone.availability.value
         if (now.onlyPhone) {

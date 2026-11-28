@@ -4,6 +4,8 @@
 package com.qtekfun.ultimatetunes.ui.search
 
 import com.qtekfun.ultimatetunes.availability.Availability
+import com.qtekfun.ultimatetunes.core.api.InMemoryServerConfigSource
+import com.qtekfun.ultimatetunes.core.api.TunesApiFactory
 import com.qtekfun.ultimatetunes.core.api.fake.FakeTunesServer
 import com.qtekfun.ultimatetunes.core.api.model.AlbumId
 import com.qtekfun.ultimatetunes.core.api.model.ArtistId
@@ -12,11 +14,13 @@ import com.qtekfun.ultimatetunes.ui.FakePhoneAvailability
 import com.qtekfun.ultimatetunes.ui.MainDispatcherExtension
 import com.qtekfun.ultimatetunes.ui.TestCatalog
 import com.qtekfun.ultimatetunes.ui.awaitFirst
+import com.qtekfun.ultimatetunes.ui.closeForTest
 import com.qtekfun.ultimatetunes.ui.connectedApi
 import com.qtekfun.ultimatetunes.ui.dropConnection
 import com.qtekfun.ultimatetunes.ui.fakeRecentSearches
 import com.qtekfun.ultimatetunes.ui.jsonResponse
 import com.qtekfun.ultimatetunes.ui.model.LoadState
+import com.qtekfun.ultimatetunes.ui.testClock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -41,11 +45,20 @@ class SearchViewModelTest {
     @BeforeEach
     fun setUp() {
         server = FakeTunesServer().start()
-        viewModel = SearchViewModel(connectedApi(server), catalog.repository, phone, recents)
+        val source = InMemoryServerConfigSource(server.serverConfig())
+        val podcasts = TunesApiFactory.createPodcasts(
+            TunesApiFactory.httpClient(source),
+            source,
+            testClock
+        )
+        viewModel =
+            SearchViewModel(connectedApi(server), catalog.repository, phone, recents, podcasts)
     }
 
     @AfterEach
     fun tearDown() {
+        // A search still winding down must not outlive the test dispatcher.
+        viewModel.closeForTest()
         server.close()
         catalog.close()
     }
@@ -53,6 +66,22 @@ class SearchViewModelTest {
     private suspend fun results(): SearchContent =
         (viewModel.state.awaitFirst { it.results is LoadState.Ready }.results as LoadState.Ready)
             .value
+
+    @Test
+    fun `podcasts search the same words and keep the choice`() = runTest {
+        viewModel.onQueryChange("tide")
+        viewModel.setPodcasts(true)
+
+        val state = viewModel.state.awaitFirst { it.podcastResults is LoadState.Ready }
+        val found = (state.podcastResults as LoadState.Ready).value
+        assertEquals("Tide Tables", found.shows.single().title)
+        assertEquals("Slack water", found.episodes.single().title)
+        assertFalse(found.isEmpty)
+        viewModel.onQueryChange("")
+        assertTrue(viewModel.state.value.podcasts)
+        viewModel.setPodcasts(false)
+        assertFalse(viewModel.state.value.podcasts)
+    }
 
     @Test
     fun `nothing is searched before typing`() {

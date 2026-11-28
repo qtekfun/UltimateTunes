@@ -56,6 +56,7 @@ import com.qtekfun.ultimatetunes.ui.theme.UltimateTunesTheme
 const val SEARCH_FIELD_TAG = "search.field"
 const val SEARCH_LIST_TAG = "search.list"
 const val SEARCH_NOTICE_TAG = "search.notice"
+const val SEARCH_PODCASTS_TAG = "search.podcasts"
 
 @Composable
 fun SearchRoute(
@@ -71,6 +72,7 @@ fun SearchRoute(
         onQueryChange = viewModel::onQueryChange,
         onSearch = viewModel::submit,
         navigator = navigator,
+        onPodcasts = viewModel::setPodcasts,
         recents = RecentSearches(
             queries = recentQueries,
             onRun = viewModel::runRecent,
@@ -90,7 +92,8 @@ fun SearchScreen(
     onSearch: () -> Unit,
     navigator: Navigator,
     modifier: Modifier = Modifier,
-    recents: RecentSearches = RecentSearches()
+    recents: RecentSearches = RecentSearches(),
+    onPodcasts: (Boolean) -> Unit = {}
 ) {
     val availability = LocalAvailability.current
     val opening = remember(navigator, recents.onResultOpened) {
@@ -105,6 +108,7 @@ fun SearchScreen(
             )
         ) {
             item { SearchField(state.query, onQueryChange, onSearch) }
+            item { KindChips(state.podcasts, onPodcasts) }
             if (state.searching) {
                 item {
                     LinearProgressIndicator(
@@ -117,6 +121,10 @@ fun SearchScreen(
             state.notice?.let { item { SearchNoticeCard(it, onSearch) } }
             if (state.query.isBlank() && recents.queries.isNotEmpty()) {
                 recentSearches(recents)
+                return@LazyColumn
+            }
+            if (state.podcasts) {
+                podcastResults(state.podcastResults, opening, onSearch)
                 return@LazyColumn
             }
             when (val results = state.results) {
@@ -151,6 +159,14 @@ private fun Navigator.remembering(onOpened: () -> Unit) = copy(
     openArtist = {
         onOpened()
         openArtist(it)
+    },
+    openShow = {
+        onOpened()
+        openShow(it)
+    },
+    openEpisode = {
+        onOpened()
+        openEpisode(it)
     }
 )
 
