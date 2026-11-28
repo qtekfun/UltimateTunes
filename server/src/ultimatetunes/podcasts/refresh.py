@@ -7,6 +7,7 @@ the database before it is checked, so several replicas never check it at once. T
 one interval away plus up to a quarter of it (shows spread out); a failing show waits twice as
 long each time, up to a maximum. While YouTube Music is throttling or the request budget is used
 up, the tick stops and nothing is held against the shows. Requests are not charged to any user.
+A tick ends by queueing the new episodes that followers want downloaded (`auto`).
 """
 
 import asyncio
@@ -21,6 +22,7 @@ from ultimatetunes.core.caller import unmetered
 from ultimatetunes.core.clock import Clock, format_ts
 from ultimatetunes.db.database import Database
 from ultimatetunes.errors import TunesError
+from ultimatetunes.podcasts.auto import AutoDownloader
 from ultimatetunes.podcasts.catalog import CatalogShow, EpisodeInfo, PodcastCatalog
 from ultimatetunes.podcasts.pages import store_page
 from ultimatetunes.podcasts.repository import PodcastRepository, ShowRow
@@ -45,13 +47,14 @@ def _spread() -> float:
 
 
 class Refresher:
-    def __init__(
+    def __init__(  # noqa: PLR0913 - the parts of one refresh
         self,
         db: Database,
         clock: Clock,
         catalog: PodcastCatalog,
         settings: PodcastSettings,
         *,
+        auto: AutoDownloader | None = None,
         jitter: Callable[[], float] = _spread,
     ) -> None:
         self._db = db
@@ -59,6 +62,7 @@ class Refresher:
         self._catalog = catalog
         self._settings = settings
         self._jitter = jitter
+        self._auto = auto
 
     def _later(self, seconds: float) -> str:
         return format_ts(self._clock.now() + timedelta(seconds=seconds))
@@ -152,6 +156,8 @@ class Refresher:
                     await run_in_threadpool(self._postpone, shows[done:])
                     break
                 done += 1
+        if self._auto is not None:
+            await run_in_threadpool(self._auto.run_once)
         return done
 
     async def run_forever(self, tick_s: float) -> None:

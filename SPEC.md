@@ -611,3 +611,7 @@ Reports in `docs/spikes/`. Where two reports disagreed, the text below is the de
 
 ### Taken — podcast expiry numbers (T43, 2026-11-28)
 - The design left the numbers open. Defaults: freed 7 days after every follower played it, 90 days after the download, no size limit until one is set. A kept episode is never freed. A show nobody follows has no "played" expiry. The days after playing count from the later of the mark and the download. The admin panel form for the numbers is still to come.
+
+### Taken — automatic download (T43, 2026-11-28)
+- A new episode is queued once: a freed, deleted or cancelled one never comes back on its own. One refused by the limits is tried again after a later refresh.
+- "Published after it was turned on" uses the publication date, or, when unknown, the show's last check before the episode appeared; the first page of a show is never new.
