@@ -3,6 +3,7 @@
 
 package com.qtekfun.ultimatetunes.ui.podcasts
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -114,7 +115,11 @@ fun PodcastShowScreen(
                     is LoadState.Ready -> {
                         item { Header(load.value, state.busy, actions) }
                         itemsIndexed(load.value.episodes, key = { _, e -> e.id.value }) { i, row ->
-                            Episode(row, showDivider = i < load.value.episodes.lastIndex)
+                            Episode(
+                                row,
+                                showDivider = i < load.value.episodes.lastIndex,
+                                onClick = { navigator.openEpisode(row.id) }
+                            )
                         }
                         if (load.value.hasMore) {
                             item {
@@ -173,15 +178,14 @@ private fun Header(content: PodcastShowContent, busy: Boolean, actions: PodcastS
 }
 
 @Composable
-private fun Episode(row: EpisodeRow, showDivider: Boolean) {
-    val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
-        .format(row.date.atZone(ZoneId.systemDefault()))
-    val details = listOfNotNull(
-        date,
-        row.minutes?.let { stringResource(R.string.podcast_minutes, it) },
-        stringResource(R.string.podcast_played).takeIf { row.played }
-    ).joinToString(" · ")
-    Column(Modifier.fillMaxWidth().padding(horizontal = Dimens.ScreenMargin)) {
+private fun Episode(row: EpisodeRow, showDivider: Boolean, onClick: () -> Unit) {
+    val details = episodeDetails(row)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = Dimens.ScreenMargin)
+    ) {
         Text(
             row.title,
             style = MaterialTheme.typography.bodyLarge,
@@ -201,4 +205,16 @@ private fun Episode(row: EpisodeRow, showDivider: Boolean) {
         }
         if (showDivider) HorizontalDivider()
     }
+}
+
+/** Date, length and "Played" of an episode, in one line. */
+@Composable
+internal fun episodeDetails(row: EpisodeRow): String {
+    val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+        .format(row.date.atZone(ZoneId.systemDefault()))
+    return listOfNotNull(
+        date,
+        row.minutes?.let { stringResource(R.string.podcast_minutes, it) },
+        stringResource(R.string.podcast_played).takeIf { row.played }
+    ).joinToString(" · ")
 }

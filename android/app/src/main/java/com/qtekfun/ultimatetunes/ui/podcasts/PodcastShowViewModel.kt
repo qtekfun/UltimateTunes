@@ -11,6 +11,7 @@ import com.qtekfun.ultimatetunes.core.api.TunesApi
 import com.qtekfun.ultimatetunes.core.api.TunesResult
 import com.qtekfun.ultimatetunes.core.api.map
 import com.qtekfun.ultimatetunes.core.api.model.EpisodeId
+import com.qtekfun.ultimatetunes.core.api.model.EpisodeProgress
 import com.qtekfun.ultimatetunes.core.api.model.PodcastEpisode
 import com.qtekfun.ultimatetunes.core.api.model.PodcastShow
 import com.qtekfun.ultimatetunes.core.api.model.PodcastShowId
@@ -46,7 +47,26 @@ data class EpisodeRow(
     val played: Boolean,
     /** How much has been heard, 0 to 1; null when not started. */
     val heard: Float?
-)
+) {
+    companion object {
+        fun of(
+            id: EpisodeId,
+            title: String,
+            date: Instant,
+            durationMs: Long?,
+            at: EpisodeProgress?
+        ) = EpisodeRow(
+            id = id,
+            title = title,
+            date = date,
+            minutes = durationMs?.let { it / (MS_IN_SECOND * SECONDS_IN_MINUTE) },
+            played = at?.played == true,
+            heard = at?.takeIf { !it.played && it.positionMs > 0 }?.let { started ->
+                durationMs?.let { (started.positionMs.toFloat() / it).coerceIn(0f, 1f) }
+            }
+        )
+    }
+}
 
 data class PodcastShowContent(
     val title: String,
@@ -207,18 +227,5 @@ class PodcastShowViewModel @Inject constructor(
     }
 }
 
-internal fun PodcastEpisode.toRow(): EpisodeRow {
-    val at = progress
-    val length = durationMs
-    return EpisodeRow(
-        id = id,
-        title = title,
-        date = publishedAt ?: addedAt,
-        minutes = length?.let { it / (MS_IN_SECOND * SECONDS_IN_MINUTE) },
-        played = at?.played == true,
-        heard = at?.takeIf { !it.played && it.positionMs > 0 }
-            ?.let { started ->
-                length?.let { (started.positionMs.toFloat() / it).coerceIn(0f, 1f) }
-            }
-    )
-}
+internal fun PodcastEpisode.toRow(): EpisodeRow =
+    EpisodeRow.of(id, title, publishedAt ?: addedAt, durationMs, progress)

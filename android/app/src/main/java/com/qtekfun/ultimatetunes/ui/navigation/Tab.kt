@@ -8,12 +8,14 @@ import androidx.annotation.StringRes
 import com.qtekfun.ultimatetunes.R
 import com.qtekfun.ultimatetunes.core.api.model.AlbumId
 import com.qtekfun.ultimatetunes.core.api.model.ArtistId
+import com.qtekfun.ultimatetunes.core.api.model.EpisodeId
 import com.qtekfun.ultimatetunes.core.api.model.PlaylistId
 import com.qtekfun.ultimatetunes.core.api.model.PodcastShowId
 import com.qtekfun.ultimatetunes.core.api.model.SongId
 import com.qtekfun.ultimatetunes.ui.album.AlbumViewModel
 import com.qtekfun.ultimatetunes.ui.artist.ArtistViewModel
 import com.qtekfun.ultimatetunes.ui.playlists.PlaylistViewModel
+import com.qtekfun.ultimatetunes.ui.podcasts.EpisodeViewModel
 import com.qtekfun.ultimatetunes.ui.podcasts.PodcastShowViewModel
 import com.qtekfun.ultimatetunes.ui.radio.StationViewModel
 
@@ -44,6 +46,10 @@ enum class Tab(val route: String, @StringRes val label: Int, @DrawableRes val ic
     val showPattern: String get() = "$route/podcast/{${PodcastShowViewModel.ARG_ID}}"
 
     fun podcastShow(id: PodcastShowId): String = "$route/podcast/${encode(id.value)}"
+
+    val episodePattern: String get() = "$route/episode/{${EpisodeViewModel.ARG_ID}}"
+
+    fun episode(id: EpisodeId): String = "$route/episode/${encode(id.value)}"
 
     fun album(id: AlbumId): String = "$route/album/${encode(id.value)}"
 
