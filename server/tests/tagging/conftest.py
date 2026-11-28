@@ -112,6 +112,12 @@ class FakeApi:
         self.registered: list[dict[str, Any]] = []
         self.replay_gain: list[tuple[str, dict[str, Any]]] = []
 
+    async def register_episode(self, body: dict[str, Any]) -> str:
+        raise NotImplementedError
+
+    async def complete_episode(self, job: ClaimedJob, library_path: str) -> JobOutcome:
+        raise NotImplementedError
+
     async def register_track(self, body: dict[str, Any]) -> dict[str, Any]:
         self.registered.append(body)
         if self.answers:

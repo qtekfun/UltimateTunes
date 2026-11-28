@@ -18,6 +18,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Protocol
 
+from ultimatetunes.core.limits import DownloadLimits
 from ultimatetunes.core.storage import StagingStore
 from ultimatetunes.errors import WorkerErrorCode
 from ultimatetunes.settings import Settings
@@ -74,7 +75,11 @@ class Downloader(Protocol):
         on_progress: ProgressCallback,
         *,
         cookies: str | None = None,
-    ) -> DownloadResult: ...
+        episode: DownloadLimits | None = None,
+    ) -> DownloadResult:
+        """`episode`: the video is a podcast episode with these limits instead of the song
+        ones; going over them is `episode_over_limit`, and the file must be WebM or MP4."""
+        ...
 
 
 def check_video_id(video_id: str) -> str:

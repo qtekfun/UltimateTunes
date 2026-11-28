@@ -96,7 +96,7 @@ async def test_claim_parses_the_job_and_sends_the_token() -> None:
     assert (job.job_id, job.attempt, job.staging_dir, job.lease_id) == ("j1", 2, "j1/2", "l2")
     assert job.hints == JobHints("Paper Moons", "The Paper Lanterns", duration_ms=1)
     assert api.requests[0].headers["authorization"] == "Bearer token-x"
-    assert api.body() == {"workerId": "w1", "kinds": ["download"], "leaseSeconds": 60}
+    assert api.body() == {"workerId": "w1", "kinds": ["download", "episode"], "leaseSeconds": 60}
 
 
 async def test_an_empty_queue_says_when_to_come_back() -> None:
@@ -123,7 +123,7 @@ async def test_a_long_poll_claim_asks_to_wait_and_reads_longer() -> None:
     assert await client.claim("w1", 60) == NoJob(0.0)  # waited: claim again at once
     assert api.body(0) == {
         "workerId": "w1",
-        "kinds": ["download"],
+        "kinds": ["download", "episode"],
         "leaseSeconds": 60,
         "waitSeconds": 8,
     }

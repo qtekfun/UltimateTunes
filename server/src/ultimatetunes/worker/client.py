@@ -74,6 +74,11 @@ class ClaimedJob:
     # The server-wide YouTube cookies (decrypted by the api) for this download, when the admin
     # set a session; None otherwise. Used for one run and never persisted or logged.
     youtube_cookies: str | None = field(default=None, repr=False)
+    # A podcast episode (`kind` "episode"): no track and no hints, its own limits.
+    kind: str = "download"
+    episode_id: str | None = None
+    max_duration_s: int | None = None
+    max_bytes: int | None = None
 
 
 @dataclass(frozen=True)
@@ -118,6 +123,12 @@ class WorkerApi(Protocol):
     async def fail(
         self, job: ClaimedJob, *, error_code: str, retryable: bool, message: str
     ) -> JobOutcome: ...
+
+    async def register_episode(self, body: dict[str, Any]) -> str:
+        """`registerEpisode`: the reserved library path."""
+        ...
+
+    async def complete_episode(self, job: ClaimedJob, library_path: str) -> JobOutcome: ...
 
     async def register_track(self, body: dict[str, Any]) -> dict[str, Any]:
         """`registerTrack` (T09 builds the body from the contract's `RegisterTrack`)."""
@@ -242,7 +253,7 @@ class HttpWorkerApi:
     async def claim(self, worker_id: str, lease_s: int) -> ClaimedJob | NoJob:
         body: dict[str, Any] = {
             "workerId": worker_id,
-            "kinds": ["download"],
+            "kinds": ["download", "episode"],
             "leaseSeconds": lease_s,
         }
         if self._claim_wait_s > 0:
@@ -257,7 +268,7 @@ class HttpWorkerApi:
         job, lease = raw["job"], raw["lease"]
         return ClaimedJob(
             job_id=str(job["id"]),
-            track_id=str(job["trackId"]),
+            track_id=str(job.get("trackId") or ""),
             video_id=str(job["videoId"]),
             attempt=int(job["attempt"]),
             max_attempts=int(job["maxAttempts"]),
@@ -266,6 +277,10 @@ class HttpWorkerApi:
             lease_id=str(lease["leaseId"]),
             heartbeat_s=int(lease["heartbeatSeconds"]),
             youtube_cookies=_opt_str(job.get("youtubeCookies")),
+            kind=str(job.get("kind") or "download"),
+            episode_id=_opt_str(job.get("episodeId")),
+            max_duration_s=job.get("maxDurationS"),
+            max_bytes=job.get("maxBytes"),
         )
 
     async def heartbeat(self, job: ClaimedJob, lease_s: int) -> LeaseInfo:
@@ -333,6 +348,18 @@ class HttpWorkerApi:
                 "retryable": retryable,
                 "message": message[:2000],
             },
+        )
+        return _outcome(response.json())
+
+    async def register_episode(self, body: dict[str, Any]) -> str:
+        response = await self._call("POST", "/internal/v1/library/episodes", body)
+        return str(response.json()["libraryPath"])
+
+    async def complete_episode(self, job: ClaimedJob, library_path: str) -> JobOutcome:
+        response = await self._call(
+            "POST",
+            f"/internal/v1/jobs/{job.job_id}/complete",
+            {"leaseId": job.lease_id, "episodeId": job.episode_id, "libraryPath": library_path},
         )
         return _outcome(response.json())
 

@@ -16,6 +16,7 @@ from importlib import resources
 
 import anyio
 
+from ultimatetunes.core.limits import DownloadLimits
 from ultimatetunes.core.storage import StagingStore
 from ultimatetunes.errors import WorkerErrorCode
 from ultimatetunes.worker.downloader import (
@@ -67,13 +68,20 @@ class FakeDownloader:
         on_progress: ProgressCallback,
         *,
         cookies: str | None = None,
+        episode: DownloadLimits | None = None,
     ) -> DownloadResult:
         check_video_id(video_id)
         self.downloads.append(video_id)
         self.cookies_seen.append(cookies)
-        final = f"{job_dir}/{video_id}.opus"
+        # An episode must be WebM or MP4: the same bytes, labelled so (test stack only).
+        ext, content_type, format_id = (
+            ("opus", CONTENT_TYPE, FORMAT_ID) if episode is None else ("webm", "audio/webm", "251")
+        )
+        final = f"{job_dir}/{video_id}.{ext}"
         part = f"{final}.part"
         total = len(self._audio)
+        if episode is not None and total > episode.max_download_bytes:
+            raise DownloadError(WorkerErrorCode.EPISODE_OVER_LIMIT, "too large", retryable=False)
         size = math.ceil(total / self._chunks)
         written = 0
 
@@ -84,8 +92,8 @@ class FakeDownloader:
                 part_path=part,
                 final_path=final,
                 finished=finished,
-                format_id=FORMAT_ID,
-                content_type=CONTENT_TYPE,
+                format_id=format_id,
+                content_type=content_type,
                 progressive=True,
             )
 
@@ -101,4 +109,4 @@ class FakeDownloader:
                 await self._sleep(self._delay_s)
         self._staging.rename(part, final)
         await on_progress(report(finished=True))
-        return DownloadResult(final, FORMAT_ID, "opus", CONTENT_TYPE, total, DURATION_MS)
+        return DownloadResult(final, format_id, ext, content_type, total, DURATION_MS)
