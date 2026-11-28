@@ -9,6 +9,15 @@ All notable changes to UltimateTunes (server and app share one version). Written
 
 ## [Unreleased]
 
+## [1.0.0-rc.22] - 2026-11-28
+
+Release candidate of 1.0: the app shows podcasts. Episodes cannot be played from the app yet.
+
+### Added
+- Android: search podcasts on YouTube Music and follow shows.
+- Android: "Podcasts" in the Library, show and episode pages with chapters, mark as played, keep, ask the server to download, automatic download per show.
+- Android: "Continue listening" and "New episodes" on Home; the followed shows and the progress also read with no connection.
+
 ## [1.0.0-rc.21] - 2026-11-28
 
 Release candidate of 1.0: podcast episodes on the server. The app does not show podcasts yet. The server needs `ultimatetunes migrate` (migration 0704).
