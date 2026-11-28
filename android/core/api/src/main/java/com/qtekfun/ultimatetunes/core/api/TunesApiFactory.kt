@@ -4,6 +4,7 @@
 package com.qtekfun.ultimatetunes.core.api
 
 import com.qtekfun.ultimatetunes.core.api.internal.AuthInterceptor
+import com.qtekfun.ultimatetunes.core.api.internal.OkHttpPodcastsApi
 import com.qtekfun.ultimatetunes.core.api.internal.OkHttpTunesApi
 import java.time.Clock
 import java.util.concurrent.TimeUnit
@@ -36,4 +37,11 @@ object TunesApiFactory {
     /** The [TunesApi] over [client], which must come from [httpClient] with the same [configSource]. */
     fun create(client: OkHttpClient, configSource: ServerConfigSource, clock: Clock): TunesApi =
         OkHttpTunesApi(client, configSource, clock)
+
+    /** The [PodcastsApi] over the same kind of [client]. */
+    fun createPodcasts(
+        client: OkHttpClient,
+        configSource: ServerConfigSource,
+        clock: Clock
+    ): PodcastsApi = OkHttpPodcastsApi(OkHttpTunesApi(client, configSource, clock))
 }
