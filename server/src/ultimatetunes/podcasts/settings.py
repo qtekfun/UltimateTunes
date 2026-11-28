@@ -16,3 +16,5 @@ class PodcastSettings(AreaSettings):
     podcast_refresh_backoff_max_s: float = Field(default=24 * 3600.0, ge=3600)
     # Episodes of a show the back catalogue is fetched up to.
     podcast_back_catalog_max: int = Field(default=500, ge=20, le=5000)
+    # How often downloaded episodes are checked for expiry; 0 turns it off.
+    podcast_expiry_interval_s: float = Field(default=600.0, ge=0)
