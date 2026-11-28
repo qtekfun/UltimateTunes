@@ -59,6 +59,7 @@ import java.time.Duration
 import java.time.Instant
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.SerializationStrategy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -72,7 +73,7 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /** One query parameter; repeatable parameters (`id`, `songId`…) are simply repeated. */
-private typealias Param = Pair<String, String>
+internal typealias Param = Pair<String, String>
 
 /**
  * [TunesApi] over OkHttp and kotlinx-serialization. [client] must carry the [AuthInterceptor] of
@@ -523,7 +524,7 @@ internal class OkHttpTunesApi(
     // ---- plumbing: /ut/v1 ----
 
     /** A `/ut/v1` call on the configured server, decoding the answer with [deserializer]. */
-    private suspend fun <T> ut(
+    internal suspend fun <T> ut(
         deserializer: DeserializationStrategy<T>,
         vararg path: String,
         method: String = "GET",
@@ -542,7 +543,7 @@ internal class OkHttpTunesApi(
     }
 
     /** A `/ut/v1` call on the configured server whose answer has no body (204). */
-    private suspend fun utUnit(vararg path: String, method: String): TunesResult<Unit> {
+    internal suspend fun utUnit(vararg path: String, method: String): TunesResult<Unit> {
         val config = configSource.config.value ?: return TunesResult.NotConfigured
         return utCall(config.root, path.toList(), method, decode = IGNORE_BODY)
     }
@@ -643,6 +644,9 @@ internal class OkHttpTunesApi(
 
     private fun String.toJsonBody(): RequestBody = toRequestBody(JSON_MEDIA_TYPE)
 
+    internal fun <T> jsonBody(serializer: SerializationStrategy<T>, value: T): RequestBody =
+        json.encodeToString(serializer, value).toJsonBody()
+
     private companion object {
         const val REST = "rest"
 
@@ -660,12 +664,12 @@ internal class OkHttpTunesApi(
         val IGNORE_BODY: (String) -> Unit = {}
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         val TEXT_MEDIA_TYPE = "text/plain; charset=utf-8".toMediaType()
-
-        /** Parameters with a value; null ones are left out. */
-        fun params(vararg pairs: Pair<String, Any?>): List<Param> =
-            pairs.mapNotNull { (name, value) -> value?.let { name to it.toString() } }
     }
 }
+
+/** Query parameters, leaving out the null ones. */
+internal fun params(vararg pairs: Pair<String, Any?>): List<Param> =
+    pairs.mapNotNull { (name, value) -> value?.let { name to it.toString() } }
 
 /** The JSON settings of both APIs: unknown properties ignored, nulls omitted when sending. */
 internal val TunesJson: Json = Json {
