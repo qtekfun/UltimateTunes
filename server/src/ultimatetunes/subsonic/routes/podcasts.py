@@ -1,20 +1,32 @@
 # SPDX-FileCopyrightText: 2026 UltimateTunes contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The OpenSubsonic podcast endpoints. Stubs until PLAN T43 and T44; the
-shows are in `podcast_shows`."""
+"""OpenSubsonic: asking for a podcast episode and deleting it. The shows are in
+`podcast_shows`."""
 
-from ultimatetunes.errors import FeatureNotImplemented
+from starlette.concurrency import run_in_threadpool
+
+from ultimatetunes.jobs.queue import PRIORITY_EPISODE_REQUEST
+from ultimatetunes.podcasts import downloads
 from ultimatetunes.subsonic.router import Payload, SubsonicRequest, SubsonicRouter
 
 router = SubsonicRouter()
 
 
-def _stub(_req: SubsonicRequest) -> Payload:
-    raise FeatureNotImplemented()
+@router.endpoint("downloadPodcastEpisode")
+async def download_podcast_episode(req: SubsonicRequest) -> Payload:
+    await downloads.request(
+        req.services, req.require("id"), req.user.user_id, PRIORITY_EPISODE_REQUEST
+    )
+    return {}
 
 
-for _name in (
-    "downloadPodcastEpisode",
-    "deletePodcastEpisode",
-):
-    router.endpoint(_name)(_stub)
+@router.endpoint("deletePodcastEpisode")
+async def delete_podcast_episode(req: SubsonicRequest) -> Payload:
+    await run_in_threadpool(
+        downloads.delete,
+        req.services,
+        req.require("id"),
+        req.user.user_id,
+        admin=req.user.role == "admin",
+    )
+    return {}

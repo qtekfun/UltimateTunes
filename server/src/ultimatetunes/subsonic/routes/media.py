@@ -27,6 +27,8 @@ from ultimatetunes.ids.virtual import VirtualId, parse_kind
 from ultimatetunes.library.covers import Covers
 from ultimatetunes.library.stream import CONTENT_TYPES, PendingStreams, attachment, file_response
 from ultimatetunes.library.web import library_settings
+from ultimatetunes.podcasts import stream as podcast_stream
+from ultimatetunes.podcasts.downloads import episode_ref
 from ultimatetunes.subsonic.router import SubsonicRequest, SubsonicRouter
 
 router = SubsonicRouter()
@@ -69,9 +71,12 @@ def _locate(req: SubsonicRequest, raw: str) -> LibraryFile | Pending:
 
 async def _serve(req: SubsonicRequest, *, download: bool) -> Response:
     raw = req.require("id")
+    head = req.request.method == "HEAD"
+    episode = await run_in_threadpool(episode_ref, req.services, raw)
+    if episode is not None:
+        return await podcast_stream.serve(req, episode, download=download, head=head)
     parse_kind(raw, "song")
     found = await run_in_threadpool(_locate, req, raw)
-    head = req.request.method == "HEAD"
     if isinstance(found, Pending):
         streams: PendingStreams = req.request.app.state.pending_streams
         return await streams.serve(
