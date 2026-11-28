@@ -7,6 +7,8 @@
   `--match-filter "duration<=N"` (which also refuses live streams, whose duration is unknown).
 - `UT_MAX_DOWNLOAD_BYTES` (default 200 MiB): yt-dlp's `--max-filesize`, and the worker stops a
   download that grows past it.
+- `UT_MAX_EPISODE_DURATION_S` (default 4 h) and `UT_MAX_EPISODE_BYTES` (default 300 MiB): the
+  same two bounds for podcast episodes, which replace the song ones.
 - `UT_MAX_QUEUED_JOBS_PER_USER` (default 200): queued or running downloads one user may have.
 - `UT_MAX_DOWNLOAD_BYTES_PER_DAY_PER_USER` (default 5 GiB): bytes of the downloads one user
   requested over the last 24 hours (rolling).
@@ -25,6 +27,8 @@ GIB = 1024 * MIB
 
 
 class DownloadLimits(AreaSettings):
+    max_episode_duration_s: int = Field(default=4 * 3600, ge=60, le=24 * 3600)
+    max_episode_bytes: int = Field(default=300 * MIB, ge=MIB)
     max_track_duration_s: int = Field(default=1800, ge=60, le=6 * 3600)
     max_download_bytes: int = Field(default=200 * MIB, ge=MIB)
     max_queued_jobs_per_user: int = Field(default=200, ge=1)

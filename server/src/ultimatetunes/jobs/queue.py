@@ -47,13 +47,17 @@ PRIORITY_STREAM = 100
 PRIORITY_PREFETCH = 50
 PRIORITY_KEEP = 30
 PRIORITY_IMPORT = 10
+# Podcast episodes (SPEC §11, T41).
+PRIORITY_EPISODE_PLAY = 20
+PRIORITY_EPISODE_REQUEST = 3
+PRIORITY_EPISODE_AUTO = 1
 
 
 @dataclass(frozen=True)
 class Job:
     id: str
     kind: str
-    track_id: str
+    track_id: str | None  # None: a podcast episode (`episode_id`)
     yt_video_id: str
     state: str
     priority: int
@@ -85,6 +89,14 @@ class Job:
     previous_expected_size: int | None = None
     lease_seconds: int | None = None
     attempt_seq: int = 0
+    episode_id: str | None = None
+
+    @property
+    def song_id(self) -> str:
+        """The track of a song job; refused for an episode job."""
+        if self.track_id is None:
+            raise InvalidStateTransition("Not a song job")
+        return self.track_id
 
     @property
     def staging_dir(self) -> str:
@@ -174,6 +186,19 @@ class JobQueue(Protocol):
         atomic step (contracts/ids.md, materialization)."""
         ...
 
+    def enqueue_episode_in(
+        self,
+        conn: Connection,
+        *,
+        episode_id: str,
+        video_id: str,
+        priority: int,
+        requested_by: str | None = None,
+    ) -> Job:
+        """`enqueue_in` for a podcast episode: one job per episode, which becomes
+        `downloading`. A queued job only has its priority raised."""
+        ...
+
     def get(self, job_id: str) -> Job | None: ...
 
     def by_video(self, video_id: str) -> Job | None: ...
@@ -225,7 +250,7 @@ _COLUMNS = (
     " last_lease_id, last_outcome, created_at, updated_at, progress, bytes_downloaded,"
     " expected_size, part_path, final_path, finished, progressive, format_id, content_type,"
     " library_path, merge_into_track_id, previous_format_id, previous_expected_size,"
-    " lease_seconds, attempt_seq"
+    " lease_seconds, attempt_seq, episode_id"
 )
 
 
@@ -246,6 +271,13 @@ class _Jobs(Repository):
             f"SELECT {_COLUMNS} FROM jobs WHERE kind = 'download' AND yt_video_id = ?"  # noqa: S608  # nosec B608
             " ORDER BY created_at ASC, id ASC LIMIT 1",
             (video_id,),
+        )
+
+    def by_episode(self, episode_id: str) -> Job | None:
+        return self.one(
+            Job,
+            f"SELECT {_COLUMNS} FROM jobs WHERE episode_id = ?",  # noqa: S608  # nosec B608
+            (episode_id,),
         )
 
     def hints(self, track_id: str) -> JobHints | None:
@@ -273,10 +305,16 @@ def _inside(staging_dir: str, path: str) -> str:
     return clean
 
 
-# Both statements match the leases whose time ran out (`lease_expires_at <= now`).
+# The three statements match the leases whose time ran out (`lease_expires_at <= now`).
 _FAIL_EXPIRED_TRACKS = (
     "UPDATE tracks SET status = 'failed', updated_at = ? WHERE status = 'pending'"
     " AND id IN (SELECT track_id FROM jobs WHERE state IN ('downloading', 'tagging')"
+    " AND lease_expires_at <= ? AND (attempts >= max_attempts OR cancel_requested = 1))"
+)
+_FAIL_EXPIRED_EPISODES = (
+    "UPDATE podcast_episodes SET state = 'failed',"
+    " error_code = 'lease_expired', updated_at = ? WHERE state = 'downloading'"
+    " AND id IN (SELECT episode_id FROM jobs WHERE state IN ('downloading', 'tagging')"
     " AND lease_expires_at <= ? AND (attempts >= max_attempts OR cancel_requested = 1))"
 )
 _EXPIRE_JOBS = (
@@ -375,16 +413,62 @@ class SqliteJobQueue:
             self._requeue(conn, existing, priority, now, requested_by)
             self.signal.notify()
         elif existing.state == sm.JobState.QUEUED:
-            if priority > existing.priority:
-                jobs.run(
-                    "UPDATE jobs SET priority = ?, updated_at = ? WHERE id = ?",
-                    (priority, now, existing.id),
-                )
-            if self._gate is not None and requested_by is not None:
-                # A job waiting on its requester's daily allowance moves to a requester that
-                # has some left, so it is claimed (jobs/gate.py).
-                self._gate.adopt(conn, existing.id, requested_by)
+            self._join_queued(conn, existing, priority, now, requested_by)
         return self._require(conn, existing.id)
+
+    def _join_queued(
+        self, conn: Connection, job: Job, priority: int, now: str, requested_by: str | None
+    ) -> None:
+        """Another request for a queued job: the higher priority wins."""
+        if priority > job.priority:
+            conn.execute(
+                "UPDATE jobs SET priority = ?, updated_at = ? WHERE id = ?",
+                (priority, now, job.id),
+            )
+        if self._gate is not None and requested_by is not None:
+            # A job waiting on its requester's daily allowance moves to a requester that has
+            # some left, so it is claimed (jobs/gate.py).
+            self._gate.adopt(conn, job.id, requested_by)
+
+    def enqueue_episode_in(
+        self,
+        conn: Connection,
+        *,
+        episode_id: str,
+        video_id: str,
+        priority: int,
+        requested_by: str | None = None,
+    ) -> Job:
+        now = self._now()
+        jobs = _Jobs(conn)
+        existing = jobs.by_episode(episode_id)
+        if existing is not None and existing.state not in (
+            sm.JobState.FAILED,
+            sm.JobState.CANCELLED,
+        ):
+            if existing.state == sm.JobState.QUEUED:
+                self._join_queued(conn, existing, priority, now, requested_by)
+            return self._require(conn, existing.id)
+        if self._gate is not None:
+            self._gate.check_new_episode(conn, episode_id, requested_by)
+        if existing is None:
+            job_id = new_id(self._clock)
+            jobs.run(
+                "INSERT INTO jobs (id, kind, episode_id, yt_video_id, state, priority,"
+                " requested_by, created_at, updated_at)"
+                " VALUES (?, 'episode', ?, ?, 'queued', ?, ?, ?, ?)",
+                (job_id, episode_id, video_id, priority, requested_by, now, now),
+            )
+        else:
+            job_id = existing.id
+            self._requeue(conn, existing, priority, now, requested_by)
+        conn.execute(
+            "UPDATE podcast_episodes SET state = 'downloading', error_code = NULL,"
+            " updated_at = ? WHERE id = ?",
+            (now, episode_id),
+        )
+        self.signal.notify()
+        return self._require(conn, job_id)
 
     @staticmethod
     def _requeue(
@@ -423,7 +507,7 @@ class SqliteJobQueue:
 
     def hints(self, job: Job) -> JobHints:
         with self._db.read() as conn:
-            found = _Jobs(conn).hints(job.track_id)
+            found = _Jobs(conn).hints(job.song_id)
         if found is None:
             raise NotFound("No such track")
         return found
@@ -431,6 +515,7 @@ class SqliteJobQueue:
     def _expire(self, conn: Connection, now: str) -> int:
         # Tracks of the jobs that end now fail first, while those jobs still match.
         conn.execute(_FAIL_EXPIRED_TRACKS, (now, now))
+        conn.execute(_FAIL_EXPIRED_EPISODES, (now, now))
         return conn.execute(_EXPIRE_JOBS, (now, now, now)).rowcount
 
     def expire_leases(self) -> int:
@@ -612,7 +697,7 @@ class SqliteJobQueue:
         finalize: Finalizer | None,
         now: str,
     ) -> JobResult:
-        sm.check_transition(job.state, state)
+        sm.check_transition(job.state, state, tagged=job.kind != "episode")
         if finalize is not None:
             finalize(conn, job)
         lease_id = job.lease_id
@@ -648,7 +733,7 @@ class SqliteJobQueue:
             # finalizer's writes) rolls back.
             raise LeaseLost()
         if state in ("failed", "cancelled"):
-            self._fail_track(conn, job.track_id, now)
+            self._fail_target(conn, job, error_code, now)
         return result
 
     def fail(
@@ -700,11 +785,19 @@ class SqliteJobQueue:
         )
 
     @staticmethod
-    def _fail_track(conn: Connection, track_id: str, now: str) -> None:
+    def _fail_target(conn: Connection, job: Job, error_code: str | None, now: str) -> None:
+        """The pending track, or the downloading episode, of a job that ended without a file."""
+        if job.episode_id is not None:
+            conn.execute(
+                "UPDATE podcast_episodes SET state = 'failed', error_code = ?, updated_at = ?"
+                " WHERE id = ? AND state = 'downloading'",
+                (error_code, now, job.episode_id),
+            )
+            return
         conn.execute(
             "UPDATE tracks SET status = 'failed', updated_at = ?"
             " WHERE id = ? AND status = 'pending'",
-            (now, track_id),
+            (now, job.track_id),
         )
 
     def request_cancel(self, job_id: str) -> Job:
@@ -718,7 +811,7 @@ class SqliteJobQueue:
                     " WHERE id = ?",
                     (now, now, job_id),
                 )
-                self._fail_track(conn, job.track_id, now)
+                self._fail_target(conn, job, "cancelled", now)
             elif job.state in LEASED_STATES:
                 conn.execute(
                     "UPDATE jobs SET cancel_requested = 1, updated_at = ? WHERE id = ?",

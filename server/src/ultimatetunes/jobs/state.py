@@ -12,7 +12,8 @@ where a release goes, then writes the result with conditional updates.
       └──────────────── request again ◀────────────────── failed | cancelled
 
 - A worker reports `downloading` (repeatable) and moves to `tagging` once; going back is not
-  allowed. `complete` is only accepted from `tagging`.
+  allowed. `complete` is only accepted from `tagging`, except for a podcast episode, which has
+  no tagging and completes from `downloading` too.
 - A failure goes back to `queued` with exponential backoff (30 s, 2 min, 8 min, ±20 % jitter)
   while attempts are left and the code is retryable (contracts/errors.md); otherwise it ends
   `failed`, or `cancelled` when an admin asked for it.
@@ -67,13 +68,15 @@ BACKOFF_STEPS: Final = 3
 JITTER: Final = 0.2
 
 
-def check_transition(current: str, target: str) -> JobState:
-    """The target state when the move is allowed, else `InvalidStateTransition`."""
+def check_transition(current: str, target: str, *, tagged: bool = True) -> JobState:
+    """The target state when the move is allowed, else `InvalidStateTransition`. `tagged` False
+    (a podcast episode, which is never tagged): `downloading` may also end `ready`."""
     try:
         src, dst = JobState(current), JobState(target)
     except ValueError as exc:
         raise InvalidStateTransition(f"Unknown job state in {current} -> {target}") from exc
-    if dst not in TRANSITIONS[src]:
+    untagged_end = not tagged and src == JobState.DOWNLOADING and dst == JobState.READY
+    if dst not in TRANSITIONS[src] and not untagged_end:
         raise InvalidStateTransition(f"A {src} job cannot become {dst}")
     return dst
 

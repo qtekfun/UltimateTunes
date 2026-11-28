@@ -89,6 +89,8 @@ The admin's own guide is [admin-guide.md](admin-guide.md); deployment examples a
 |---|---|---|---|
 | `UT_MAX_TRACK_DURATION_S` | `1800` | api, worker | Songs longer than this (30 minutes) are never queued, and yt-dlp refuses them again (also live streams). |
 | `UT_MAX_DOWNLOAD_BYTES` | `209715200` | api, worker | Largest single download (200 MiB); the worker stops one that grows past it. |
+| `UT_MAX_EPISODE_DURATION_S` | `14400` | api | A podcast episode longer than this is not downloaded. |
+| `UT_MAX_EPISODE_BYTES` | `314572800` | api | A podcast episode larger than this is not downloaded (300 MiB). |
 | `UT_MAX_QUEUED_JOBS_PER_USER` | `200` | api, worker | Downloads one user may have queued or running at once; past it new requests get 429. Shown per user in the panel. |
 | `UT_MAX_DOWNLOAD_BYTES_PER_DAY_PER_USER` | `5368709120` | api, worker | Bytes one user's downloads may use over the last 24 hours, rolling (5 GiB). Past it the user's new downloads are refused and their queued ones wait. Shown per user in the panel. |
 | `UT_MIN_FREE_BYTES` | `2147483648` | api, worker | Below this much free space (2 GiB) on `/music` or `/staging` nothing new is queued and no job is claimed; downloads resume above 110 % of it. Shown in the panel's overview. |

@@ -20,13 +20,15 @@ from starlette.responses import JSONResponse, Response
 
 from ultimatetunes.auth.secretbox import InvalidToken
 from ultimatetunes.core.clock import format_ts
+from ultimatetunes.core.limits import DownloadLimits
 from ultimatetunes.core.services import services
 from ultimatetunes.errors import FeatureDisabled, InvalidParameter
 from ultimatetunes.jobs.archive import archive_finalizer
-from ultimatetunes.jobs.queue import Claimed, JobResult, Lease, ProgressReport
+from ultimatetunes.jobs.queue import Claimed, Job, JobResult, Lease, ProgressReport
 from ultimatetunes.jobs.settings import JobsSettings
 from ultimatetunes.jobs.signal import ClaimAbandoned, claim_waiting
 from ultimatetunes.jobs.workers import CanaryResult, WorkerRegistry
+from ultimatetunes.podcasts.archive import episode_finalizer
 from ultimatetunes.youtube.cookies import YouTubeCookieStore
 
 log = logging.getLogger(__name__)
@@ -48,6 +50,7 @@ FailCode = Literal[
     "storage_error",
     "invalid_video_id",
     "cancelled",
+    "episode_over_limit",
     "internal_error",
 ]
 
@@ -58,7 +61,7 @@ class _Body(BaseModel):
 
 class ClaimBody(_Body):
     worker_id: str = Field(min_length=1, max_length=100)
-    kinds: list[Literal["download"]] = Field(default=["download"])
+    kinds: list[Literal["download", "episode"]] = Field(default=["download"])
     lease_seconds: LeaseSeconds = 60
     wait_seconds: int = Field(default=0, ge=0, le=30)
 
@@ -93,6 +96,16 @@ class CompleteBody(_Body):
     track_id: str = Field(min_length=1, max_length=64)
     library_path: str | None = Field(min_length=1, max_length=1024)
     staging: StagingFile
+
+
+class CompleteEpisodeBody(_Body):
+    model_config = ConfigDict(
+        alias_generator=to_camel, populate_by_name=True, frozen=True, extra="forbid"
+    )
+
+    lease_id: str
+    episode_id: str = Field(min_length=1, max_length=64)
+    library_path: str = Field(min_length=1, max_length=1024)
 
 
 class FailBody(_Body):
@@ -134,7 +147,7 @@ def _result(result: JobResult) -> dict[str, object]:
 def _youtube_cookies(request: Request, kind: str) -> str | None:
     """The decrypted YouTube cookies for a download job, or None. Never raises into the claim:
     a missing key or an undecryptable blob serves the job without cookies (logged, no content)."""
-    if kind != "download":
+    if kind not in ("download", "episode"):
         return None
     svc = services(request)
     store = YouTubeCookieStore(svc.db, svc.clock)
@@ -147,19 +160,10 @@ def _youtube_cookies(request: Request, kind: str) -> str | None:
         return None
 
 
-def _claimed(request: Request, claimed: Claimed) -> dict[str, object]:
-    job = claimed.job
+def _song_fields(request: Request, job: Job) -> dict[str, object]:
     hints = services(request).jobs.hints(job)
-    cookies = _youtube_cookies(request, job.kind)
-    job_body: dict[str, object] = {
-        "id": job.id,
-        "kind": job.kind,
+    return {
         "trackId": job.track_id,
-        "videoId": job.yt_video_id,
-        "attempt": job.attempts,
-        "maxAttempts": job.max_attempts,
-        "priority": job.priority,
-        "stagingDir": job.staging_dir,
         "hints": {
             "title": hints.title,
             "artist": hints.artist_name,
@@ -172,8 +176,29 @@ def _claimed(request: Request, claimed: Claimed) -> dict[str, object]:
             "thumbnailUrl": hints.yt_thumbnail_url,
         },
     }
+
+
+def _claimed(request: Request, claimed: Claimed) -> dict[str, object]:
+    job = claimed.job
+    cookies = _youtube_cookies(request, job.kind)
+    job_body: dict[str, object] = {
+        "id": job.id,
+        "kind": job.kind,
+        "videoId": job.yt_video_id,
+        "attempt": job.attempts,
+        "maxAttempts": job.max_attempts,
+        "priority": job.priority,
+        "stagingDir": job.staging_dir,
+    }
+    if job.kind == "episode":
+        limits = DownloadLimits()
+        job_body["episodeId"] = job.episode_id
+        job_body["maxDurationS"] = limits.max_episode_duration_s
+        job_body["maxBytes"] = limits.max_episode_bytes
+    else:
+        job_body |= _song_fields(request, job)
     if cookies is not None:
-        # Only present for a download job when the admin set a session (never logged).
+        # Only present when the admin set a session (never logged).
         job_body["youtubeCookies"] = cookies
     return {
         "job": job_body,
@@ -273,15 +298,25 @@ async def report_progress(request: Request, job_id: JobId) -> Response:
 
 @router.post("/internal/v1/jobs/{jobId}/complete")
 async def complete_job(request: Request, job_id: JobId) -> Response:
-    body = await _body(request, CompleteBody)
     svc = services(request)
-    finalize = archive_finalizer(
-        svc.library,
-        track_id=body.track_id,
-        library_path=body.library_path,
-        now=format_ts(svc.clock.now()),
-    )
-    result = await run_in_threadpool(svc.jobs.complete, _job_id(job_id), body.lease_id, finalize)
+    job = await run_in_threadpool(svc.jobs.get, _job_id(job_id))
+    now = format_ts(svc.clock.now())
+    if job is not None and job.kind == "episode":
+        episode = await _body(request, CompleteEpisodeBody)
+        lease_id = episode.lease_id
+        finalize = episode_finalizer(
+            svc.library,
+            episode_id=episode.episode_id,
+            library_path=episode.library_path,
+            now=now,
+        )
+    else:
+        body = await _body(request, CompleteBody)
+        lease_id = body.lease_id
+        finalize = archive_finalizer(
+            svc.library, track_id=body.track_id, library_path=body.library_path, now=now
+        )
+    result = await run_in_threadpool(svc.jobs.complete, _job_id(job_id), lease_id, finalize)
     return JSONResponse(_result(result))
 
 

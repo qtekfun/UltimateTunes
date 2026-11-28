@@ -247,6 +247,7 @@ class WorkerErrorCode(StrEnum):
     STORAGE_ERROR = "storage_error"
     INVALID_VIDEO_ID = "invalid_video_id"
     CANCELLED = "cancelled"
+    EPISODE_OVER_LIMIT = "episode_over_limit"
     LEASE_EXPIRED = "lease_expired"
     INTERNAL_ERROR = "internal_error"
 
@@ -261,5 +262,6 @@ _NOT_RETRYABLE = frozenset(
         WorkerErrorCode.FORMAT_UNAVAILABLE,
         WorkerErrorCode.INVALID_VIDEO_ID,
         WorkerErrorCode.CANCELLED,
+        WorkerErrorCode.EPISODE_OVER_LIMIT,
     }
 )
