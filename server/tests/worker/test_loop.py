@@ -140,6 +140,7 @@ class Stuck:
         on_progress: ProgressCallback,
         *,
         cookies: str | None = None,
+        episode: object = None,
     ) -> DownloadResult:
         part = f"{job_dir}/{video_id}.opus.part"
         with self.stack.services.staging.open_write(part) as out:
@@ -163,6 +164,7 @@ class Raising:
         on_progress: ProgressCallback,
         *,
         cookies: str | None = None,
+        episode: object = None,
     ) -> DownloadResult:
         raise self.error
 
@@ -180,6 +182,7 @@ class Silent:
         on_progress: ProgressCallback,
         *,
         cookies: str | None = None,
+        episode: object = None,
     ) -> DownloadResult:
         final = f"{job_dir}/{video_id}.opus"
         with self.stack.services.staging.open_write(final) as out:
@@ -405,6 +408,7 @@ async def test_a_cancel_seen_in_a_progress_answer(stack: Stack) -> None:
             on_progress: ProgressCallback,
             *,
             cookies: str | None = None,
+            episode: object = None,
         ) -> DownloadResult:
             stack.services.jobs.request_cancel(job_id)
             part = f"{job_dir}/{video_id}.opus.part"

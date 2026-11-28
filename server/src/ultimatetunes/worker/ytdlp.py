@@ -470,6 +470,15 @@ class _Run:
     errors: deque[str] = field(default_factory=lambda: deque(maxlen=KEEP_LOG_LINES))
     failure: Exception | None = None
     skipped: str | None = None
+    # The limits of a podcast episode; None for a song.
+    episode: DownloadLimits | None = None
+
+    @property
+    def over_limit(self) -> WorkerErrorCode:
+        """The code of a video over its limits (contracts/errors.md)."""
+        if self.episode is None:
+            return WorkerErrorCode.VIDEO_UNAVAILABLE
+        return WorkerErrorCode.EPISODE_OVER_LIMIT
 
     def relative(self, absolute: str) -> str:
         """The staging-relative path of a file yt-dlp wrote: directly inside `out_dir`."""
@@ -530,12 +539,13 @@ class YtDlpDownloader:
         on_progress: ProgressCallback,
         *,
         cookies: str | None = None,
+        episode: DownloadLimits | None = None,
     ) -> DownloadResult:
         check_video_id(video_id)
         out_dir = self._staging.local_path(job_dir)
         steps = self.ladder()
         for index, clients in enumerate(steps[:-1]):
-            run = _Run(job_dir=job_dir, out_dir=out_dir, on_progress=on_progress)
+            run = _Run(job_dir=job_dir, out_dir=out_dir, on_progress=on_progress, episode=episode)
             try:
                 return await self._attempt(video_id, clients, run, cookies)
             except DownloadError as error:
@@ -552,7 +562,7 @@ class YtDlpDownloader:
                     error.message,
                     steps[index + 1],
                 )
-        last = _Run(job_dir=job_dir, out_dir=out_dir, on_progress=on_progress)
+        last = _Run(job_dir=job_dir, out_dir=out_dir, on_progress=on_progress, episode=episode)
         return await self._attempt(video_id, steps[-1], last, cookies)
 
     async def _attempt(
@@ -585,7 +595,7 @@ class YtDlpDownloader:
                 clients=clients,
                 out_dir=run.out_dir,
                 video_id=video_id,
-                limits=self._limits,
+                limits=run.episode or self._limits,
                 pot_provider_url=pot_url,
                 plugin_dir=plugin_dir,
                 cookies_file=cookies_copy,
@@ -683,10 +693,10 @@ class YtDlpDownloader:
 
     def _check_size(self, run: _Run) -> None:
         """Stops a download that is (or announces to be) over `UT_MAX_DOWNLOAD_BYTES`."""
-        limit = self._limits.max_download_bytes
+        limit = (run.episode or self._limits).max_download_bytes
         if run.downloaded > limit or (run.expected_size or 0) > limit:
             raise DownloadError(
-                WorkerErrorCode.VIDEO_UNAVAILABLE,
+                run.over_limit,
                 f"the audio is larger than this server allows ({limit} bytes)",
                 retryable=False,
             )
@@ -695,7 +705,7 @@ class YtDlpDownloader:
         result = run.result
         if result is None and run.skipped is not None:
             raise DownloadError(
-                WorkerErrorCode.VIDEO_UNAVAILABLE,
+                run.over_limit,
                 "yt-dlp skipped the video: longer or larger than this server allows",
                 retryable=False,
             )

@@ -259,6 +259,7 @@ class Lying:
         on_progress: ProgressCallback,
         *,
         cookies: str | None = None,
+        episode: object = None,
     ) -> DownloadResult:
         final = f"{job_dir}/{video_id}.webm"
         if self.write:
@@ -319,6 +320,7 @@ async def test_reports_are_stamped_when_the_run_ends(
             on_progress: ProgressCallback,
             *,
             cookies: str | None = None,
+            episode: object = None,
         ) -> DownloadResult:
             clock.advance(30)
             return await super().download(video_id, job_dir, on_progress)

@@ -120,7 +120,8 @@ class EpisodeRegistrar:
             )
             conn.execute(
                 "UPDATE podcast_episodes SET size_bytes = ?, content_type = ?,"
-                " duration_ms = ?, published_at = COALESCE(published_at, ?), updated_at = ?"
+                " duration_ms = COALESCE(NULLIF(?, 0), duration_ms),"
+                " published_at = COALESCE(published_at, ?), updated_at = ?"
                 " WHERE id = ?",
                 (
                     body.file.size_bytes,

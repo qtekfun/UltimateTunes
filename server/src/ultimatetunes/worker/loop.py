@@ -4,6 +4,7 @@
 
     claim (lease) ─▶ download into <job>/<attempt> ─▶ progress (≤ 0.5 s while it grows)
                  ─▶ progress `tagging` ─▶ archiver (T09: tag, register, move) ─▶ complete
+    a podcast episode ─▶ download ─▶ register, copy (`episodes`) ─▶ complete
 
 - A heartbeat runs next to the work every `heartbeatSeconds`. `lease_lost` (or a vanished
   job) stops the work at once and discards it, without calling `fail`: the job already
@@ -59,6 +60,7 @@ from ultimatetunes.worker.downloader import (
     DownloadProgress,
     DownloadResult,
 )
+from ultimatetunes.worker.episodes import archive_episode, episode_limits
 from ultimatetunes.worker.settings import WorkerSettings
 from ultimatetunes.worker.ytdlp_runtime import UpdateError, UpdateResult
 
@@ -239,9 +241,17 @@ class Worker:
             run.last = report
             await self._report(run, "downloading", report)
 
+        episode = episode_limits(job)
         download = await self.downloader.download(
-            job.video_id, job.staging_dir, on_progress, cookies=job.youtube_cookies
+            job.video_id,
+            job.staging_dir,
+            on_progress,
+            cookies=job.youtube_cookies,
+            episode=episode,
         )
+        if episode is not None:
+            await self._finish_episode(run, download)
+            return
         await self._report(run, "tagging", self._final_report(run, download))
         # From register on, stopping halfway would leave a reserved path or a moved file
         # without `complete`: a shutdown or an admin cancel no longer interrupts, it waits.
@@ -257,6 +267,16 @@ class Worker:
                 staging_path=download.final_path,
                 staging_size=download.size_bytes,
             )
+        log.info("worker %s: job %s complete", self.worker_id, job.job_id)
+
+    async def _finish_episode(self, run: JobRun, download: DownloadResult) -> None:
+        """No tagging: the downloaded bytes are the archived file."""
+        job = run.job
+        await self._report(run, "downloading", self._final_report(run, download))
+        with anyio.CancelScope(shield=True):
+            run.archiving = True
+            path = await archive_episode(job, download, self.api, self.staging, self.library)
+            await self.api.complete_episode(job, path)
         log.info("worker %s: job %s complete", self.worker_id, job.job_id)
 
     @staticmethod
