@@ -75,6 +75,18 @@
 <p class="muted">{{ _("Last check that was over the limit: %(at)s, %(count)s songs freed (%(size)s).", at=limit_last.at, count=limit_last.tracks, size=limit_last.bytes | size) }}</p>
 {% endif %}
 
+<h2 id="podcasts">{{ _("Podcast episodes") }}</h2>
+<p class="hint">{{ _("A downloaded episode is freed some days after every follower of its show played it, or when it was downloaded long ago. Over the size limit, the oldest downloads go first. An episode someone keeps is never freed, and a freed one can be downloaded again. This limit is separate from the music one.") }}</p>
+<div class="card">
+<form class="stack" method="post" action="/admin/library/podcasts">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>{{ _("Days after everyone played it") }}<input name="played_days" inputmode="numeric" maxlength="4" value="{{ podcasts.played_days }}" autocomplete="off"></label>
+  <label>{{ _("Maximum days since downloaded") }}<input name="max_age_days" inputmode="numeric" maxlength="4" value="{{ podcasts.max_age_days }}" autocomplete="off"></label>
+  <label>{{ _("Maximum size (GiB, empty or 0 for no limit)") }}<input name="max_gib" inputmode="decimal" maxlength="12" value="{{ podcast_gib }}" autocomplete="off"></label>
+  <button type="submit">{{ _("Save") }}</button>
+</form>
+</div>
+
 <h2 id="review">{{ _("Need review") }} ({{ stats.needs_review }})</h2>
 <p class="hint">{{ _("MusicBrainz had no strong match for these songs, so they keep the YouTube Music tags. Check them in a player: mark them reviewed to keep them as they are, or delete them (a new search fetches them again).") }}</p>
 <div class="card table-wrap">

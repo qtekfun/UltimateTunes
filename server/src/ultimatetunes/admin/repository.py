@@ -119,8 +119,12 @@ class Deleted:
 _JOBS = (
     "SELECT j.id, j.state, j.priority, j.attempts, j.max_attempts, j.progress,"
     " j.cancel_requested, j.error_code, j.error_message, j.yt_video_id, j.updated_at,"
-    " t.title, t.artist_name, u.username AS requested_by_name"
-    " FROM jobs j JOIN tracks t ON t.id = j.track_id LEFT JOIN users u ON u.id = j.requested_by"
+    " COALESCE(t.title, e.title) AS title, COALESCE(t.artist_name, s.title) AS artist_name,"
+    " u.username AS requested_by_name"
+    " FROM jobs j LEFT JOIN tracks t ON t.id = j.track_id"
+    " LEFT JOIN podcast_episodes e ON e.id = j.episode_id"
+    " LEFT JOIN podcast_shows s ON s.id = e.show_id"
+    " LEFT JOIN users u ON u.id = j.requested_by"
 )
 _AUDIT = (
     "SELECT id, occurred_at, actor_user_id, actor_ip, action, target_type, target_id, detail"
@@ -420,8 +424,11 @@ class AdminRepository(Repository):
 
     def failed_jobs_between(self, after: str, until: str) -> list[tuple[str, str, str | None]]:
         rows = self.conn.execute(
-            "SELECT t.title, t.artist_name, j.error_code FROM jobs j"
-            " JOIN tracks t ON t.id = j.track_id WHERE j.state = 'failed'"
+            "SELECT COALESCE(t.title, e.title) AS title,"
+            " COALESCE(t.artist_name, s.title) AS artist_name, j.error_code FROM jobs j"
+            " LEFT JOIN tracks t ON t.id = j.track_id"
+            " LEFT JOIN podcast_episodes e ON e.id = j.episode_id"
+            " LEFT JOIN podcast_shows s ON s.id = e.show_id WHERE j.state = 'failed'"
             " AND j.finished_at > ? AND j.finished_at <= ? ORDER BY j.finished_at, j.id",
             (after, until),
         ).fetchall()

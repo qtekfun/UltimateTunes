@@ -75,6 +75,7 @@ from ultimatetunes.errors import (
 from ultimatetunes.jobs.gate import LOW_DISK_KEY, window_start
 from ultimatetunes.jobs.queue import PRIORITY_KEEP
 from ultimatetunes.library import evict
+from ultimatetunes.podcasts import expirer, expiry
 from ultimatetunes.search import guard
 from ultimatetunes.search import service as search_service
 from ultimatetunes.search.guard import GuardedCatalog
@@ -118,6 +119,7 @@ DONE = {
     "album_deleted": "Album deleted.",
     "limit_saved": "Size limit saved. It is checked every few minutes.",
     "limit_off": "Size limit turned off.",
+    "podcast_expiry_saved": "Podcast expiry saved. It is checked every few minutes.",
     "files_left": "Deleted, but some files could not be removed from disk (see the logs).",
     "command_queued": "Command queued: the next worker report picks it up.",
     "command_waiting": "That command is already waiting for a worker.",
@@ -1064,6 +1066,8 @@ def _library_page(
             "limit": evict.plan(conn, services.clock, policy, preview=LIMIT_PREVIEW),
             "limit_gib": gib_text(policy.max_bytes),
             "limit_last": evict.last_run(conn),
+            "podcasts": (podcasts := expirer.read_policy(conn)),
+            "podcast_gib": gib_text(podcasts.max_bytes),
         }
     try:
         context["usage"] = services.library.usage()
@@ -1121,19 +1125,31 @@ def delete_library_item(request: Request, kind: str, item_id: str, post: PostedD
     return back("/admin/library", "track_deleted" if kind == "tracks" else "album_deleted")
 
 
-def _limit_policy(post: Posted) -> evict.Policy:
-    """The form's maximum (GiB, decimals allowed; empty or 0 is off) and grace period (days)."""
+def _max_bytes(post: Posted) -> int | None:
+    """The form's maximum in GiB, decimals allowed; empty or 0 is no limit."""
     raw_max = post.get("max_gib").strip().replace(",", ".")
-    raw_grace = post.get("grace_days").strip() or str(evict.DEFAULT_GRACE_DAYS)
     try:
         gib = float(raw_max) if raw_max else 0.0
     except ValueError:
         raise InvalidParameter("The maximum size must be a number of GiB") from None
     if not 0 <= gib <= MAX_LIMIT_GIB:
         raise InvalidParameter("The maximum size must be a number of GiB")
+    return round(gib * GIB) or None
+
+
+def _days(post: Posted, field: str, lowest: int, message: str) -> int:
+    raw = post.get(field).strip()
+    if not (raw.isascii() and raw.isdigit()) or not lowest <= int(raw) <= expiry.MAX_DAYS:
+        raise InvalidParameter(message)
+    return int(raw)
+
+
+def _limit_policy(post: Posted) -> evict.Policy:
+    """The form's maximum size and grace period (days)."""
+    max_bytes = _max_bytes(post)
+    raw_grace = post.get("grace_days").strip() or str(evict.DEFAULT_GRACE_DAYS)
     if not raw_grace.isdigit() or int(raw_grace) > evict.MAX_GRACE_DAYS:
         raise InvalidParameter("The grace period must be 0 to 3650 days")
-    max_bytes = round(gib * GIB) or None
     return evict.Policy(max_bytes, int(raw_grace))
 
 
@@ -1156,6 +1172,35 @@ def save_library_limit(request: Request, post: PostedDep) -> Response:
     except TunesError as exc:
         return _library_page(request, post.admin, error=exc.message, status=error_status(exc))
     return back("/admin/library", "limit_saved" if policy.max_bytes else "limit_off")
+
+
+@router.post("/admin/library/podcasts", include_in_schema=False)
+def save_podcast_expiry(request: Request, post: PostedDep) -> Response:
+    """Saves when downloaded episodes are freed; `podcasts.expirer` applies it."""
+    services = state(request).services
+    try:
+        policy = expiry.Policy(
+            _days(post, "played_days", 0, "The days after playing must be 0 to 3650"),
+            _days(post, "max_age_days", 1, "The maximum age must be 1 to 3650 days"),
+            _max_bytes(post),
+        )
+        with services.db.transaction() as conn:
+            expirer.save_policy(conn, policy, format_ts(services.clock.now()))
+            audit(
+                conn,
+                services.clock,
+                actor_id=post.admin.user.id,
+                ip=post.admin.ip,
+                action="podcasts.expiry",
+                detail={
+                    "played_days": policy.played_days,
+                    "max_age_days": policy.max_age_days,
+                    "max_bytes": policy.max_bytes,
+                },
+            )
+    except TunesError as exc:
+        return _library_page(request, post.admin, error=exc.message, status=error_status(exc))
+    return back("/admin/library", "podcast_expiry_saved")
 
 
 @router.post("/admin/library/tracks/{item_id}/reviewed", include_in_schema=False)

@@ -65,6 +65,26 @@ def read_policy(conn: Connection) -> Policy:
     )
 
 
+def _put(conn: Connection, key: str, value: int, now: str) -> None:
+    if conn.execute(
+        "UPDATE settings SET value = ?, updated_at = ? WHERE key = ?", (str(value), now, key)
+    ).rowcount:
+        return
+    conn.execute(
+        "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)", (key, str(value), now)
+    )
+
+
+def save_policy(conn: Connection, policy: Policy, now: str) -> None:
+    """The admin's numbers; no size limit is stored as no row."""
+    _put(conn, KEY_PLAYED_DAYS, policy.played_days, now)
+    _put(conn, KEY_MAX_AGE_DAYS, policy.max_age_days, now)
+    if policy.max_bytes is None:
+        conn.execute("DELETE FROM settings WHERE key = ?", (KEY_MAX_BYTES,))
+    else:
+        _put(conn, KEY_MAX_BYTES, policy.max_bytes, now)
+
+
 def _episode(row: Row) -> Downloaded:
     last = row["last_played"]
     return Downloaded(
