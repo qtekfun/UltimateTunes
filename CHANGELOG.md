@@ -9,6 +9,18 @@ All notable changes to UltimateTunes (server and app share one version). Written
 
 ## [Unreleased]
 
+## [1.0.0-rc.20] - 2026-11-28
+
+Release candidate of 1.0: the server side of podcasts, first part. The app does not show them yet.
+
+### Added
+- Server: search YouTube Music podcasts, follow shows, episode pages with chapters, scheduled checks for new episodes (`/ut/v1/podcasts` and the OpenSubsonic channel endpoints).
+- Server: listening position, played marks and "continue listening" per user.
+- Server: groundwork for episode downloads (queue, worker, limits and expiry). Episodes cannot be downloaded or played yet.
+
+### Fixed
+- Android: a server answer no longer undoes an album star tapped while it was on its way.
+
 ## [1.0.0-rc.19] - 2026-11-28
 
 Release candidate of 1.0: playlists and favourites work without a connection on Android.
