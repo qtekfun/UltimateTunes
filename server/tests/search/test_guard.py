@@ -158,10 +158,23 @@ async def test_unreadable_cache_entries_are_refetched(h: Harness) -> None:
     assert inner_calls(h, "album") == 1
 
 
-async def test_concurrent_identical_calls_share_one_request(h: Harness) -> None:
+async def test_concurrent_identical_calls_share_one_request(
+    h: Harness, monkeypatch: pytest.MonkeyPatch
+) -> None:
     h.inner.gate = asyncio.Event()
+    # Released only once all three wait: after a fixed pause a slow one may still start late.
+    joined = asyncio.Semaphore(0)
+    inflight = h.catalog._inflight
+    run = inflight.run
+
+    async def counted[T](key: str, work: Callable[[], Awaitable[T]]) -> T:
+        joined.release()
+        return await run(key, work)
+
+    monkeypatch.setattr(inflight, "run", counted)
     calls = [asyncio.ensure_future(h.catalog.search_songs("night", 5)) for _ in range(3)]
-    await asyncio.sleep(0.01)
+    for _ in calls:
+        await joined.acquire()
     h.inner.gate.set()
     results = await asyncio.gather(*calls)
     assert results[0] == results[1] == results[2]
