@@ -9,6 +9,18 @@ All notable changes to UltimateTunes (server and app share one version). Written
 
 ## [Unreleased]
 
+## [1.0.0-rc.21] - 2026-11-28
+
+Release candidate of 1.0: podcast episodes on the server. The app does not show podcasts yet. The server needs `ultimatetunes migrate` (migration 0704).
+
+### Added
+- Server: podcast episodes can be downloaded, played while they download, and deleted (`/ut/v1/podcasts` and the OpenSubsonic podcast endpoints).
+- Server: new episodes of a show followed with automatic download are downloaded on their own.
+- Server: downloaded episodes expire; the admin panel sets the days and a size limit separate from the music one.
+
+### Fixed
+- Server: episode downloads show up in the admin download queue and in failure notices.
+
 ## [1.0.0-rc.20] - 2026-11-28
 
 Release candidate of 1.0: the server side of podcasts, first part. The app does not show them yet.
