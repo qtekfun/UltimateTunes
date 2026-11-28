@@ -114,7 +114,7 @@ class FakePodcastCatalog:
         for show in self.shows.values():
             for episode in show.episodes:
                 if episode.video_id == video_id:
-                    duration, published = _EXACT[video_id]
+                    duration, published = _EXACT.get(video_id, (episode.duration_s, None))
                     return EpisodeInfo(
                         video_id,
                         show.playlist_id,

@@ -26,6 +26,8 @@ from ultimatetunes.core.storage import (
 from ultimatetunes.db.database import Database
 from ultimatetunes.jobs.gate import DownloadGate
 from ultimatetunes.jobs.queue import JobQueue, SqliteJobQueue
+from ultimatetunes.podcasts.catalog import PodcastCatalog
+from ultimatetunes.podcasts.guard import build_podcast_catalog
 from ultimatetunes.search.catalog import MusicCatalog, build_catalog
 from ultimatetunes.settings import Settings
 
@@ -43,6 +45,7 @@ class Services:
     catalog: MusicCatalog
     jobs: JobQueue
     authenticator: Authenticator
+    podcasts: PodcastCatalog
 
 
 def build_services(settings: Settings, clock: Clock | None = None) -> Services:
@@ -56,6 +59,8 @@ def build_services(settings: Settings, clock: Clock | None = None) -> Services:
     library = LocalLibraryStore(settings.music_dir)
     staging = LocalStagingStore(settings.staging_dir)
     gate = DownloadGate(DownloadLimits(), clock, (library, staging))
+    # One database handle and one single-flight registry for the whole api.
+    catalog = build_catalog(settings, cache=cache, limiter=rate_limiter, inflight=inflight)
     services = Services(
         settings=settings,
         clock=clock,
@@ -65,8 +70,8 @@ def build_services(settings: Settings, clock: Clock | None = None) -> Services:
         inflight=inflight,
         library=library,
         staging=staging,
-        # One database handle and one single-flight registry for the whole api.
-        catalog=build_catalog(settings, cache=cache, limiter=rate_limiter, inflight=inflight),
+        catalog=catalog,
+        podcasts=build_podcast_catalog(settings, catalog, clock),
         jobs=SqliteJobQueue(db, clock, gate=gate),
         authenticator=PendingAuthenticator(),
     )

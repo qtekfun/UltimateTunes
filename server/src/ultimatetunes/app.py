@@ -44,6 +44,7 @@ from ultimatetunes.errors import InternalError, InvalidParameter, TunesError
 from ultimatetunes.internal_api import build_internal_router
 from ultimatetunes.jobs import web as jobs_web
 from ultimatetunes.library import web as library_web
+from ultimatetunes.podcasts import web as podcasts_web
 from ultimatetunes.problem import problem_response
 from ultimatetunes.settings import Settings
 from ultimatetunes.streaming import web as streaming_web
@@ -59,7 +60,7 @@ class AreaHook(Protocol):
     def install(self, app: FastAPI, services: Services) -> None: ...
 
 
-# Owners: auth T04, library T05, jobs T08, streaming T16, admin T15, canary T19, web player.
+# Owners: auth T04, library T05, jobs T08, streaming T16, admin T15, canary T19, web, podcasts T42.
 AREAS: tuple[AreaHook, ...] = (
     auth_web,
     library_web,
@@ -68,6 +69,7 @@ AREAS: tuple[AreaHook, ...] = (
     admin_web,
     canary_web,
     web_player,
+    podcasts_web,
 )
 
 
