@@ -72,7 +72,8 @@ class LibraryViewModelsTest {
         catalog.changes,
         phone,
         NoOfflineDownloads,
-        offline
+        offline,
+        catalog.podcasts
     ).also { created += it }
 
     private suspend fun LibraryViewModel.items(

@@ -92,6 +92,7 @@ import com.qtekfun.ultimatetunes.ui.player.PlayerActions
 import com.qtekfun.ultimatetunes.ui.player.PlayerUiState
 import com.qtekfun.ultimatetunes.ui.player.PlayerViewModel
 import com.qtekfun.ultimatetunes.ui.playlists.PlaylistRoute
+import com.qtekfun.ultimatetunes.ui.podcasts.PodcastShowRoute
 import com.qtekfun.ultimatetunes.ui.radio.StationRoute
 import com.qtekfun.ultimatetunes.ui.search.SearchRoute
 import com.qtekfun.ultimatetunes.ui.settings.SettingsRoute
@@ -353,6 +354,7 @@ private fun rememberNavigator(
         openAlbum = { navController.navigate(tab.album(it)) },
         openArtist = { navController.navigate(tab.artist(it)) },
         openPlaylist = { navController.navigate(tab.playlist(it)) },
+        openShow = { navController.navigate(tab.podcastShow(it)) },
         openStation = { navController.navigate(tab.station(it)) },
         openCharts = { navController.navigate(tab.charts) },
         openPage = { navController.navigate(tab.page(it)) { launchSingleTop = true } }
@@ -391,6 +393,10 @@ private fun NavGraphBuilder.details(
     composable(tab.artistPattern) {
         val navigator = rememberNavigator(tab, navController, onPlay)
         WithSettings(navigator) { ArtistRoute(contentPadding, navigator) }
+    }
+    composable(tab.showPattern) {
+        val navigator = rememberNavigator(tab, navController, onPlay)
+        WithSettings(navigator) { PodcastShowRoute(contentPadding, navigator) }
     }
     composable(tab.playlistPattern) {
         val navigator = rememberNavigator(tab, navController, onPlay)

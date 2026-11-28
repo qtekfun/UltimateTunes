@@ -190,6 +190,7 @@ private val LibraryFilter.label: Int
         LibraryFilter.ALBUMS -> R.string.library_albums
         LibraryFilter.ARTISTS -> R.string.library_artists
         LibraryFilter.SONGS -> R.string.library_songs
+        LibraryFilter.PODCASTS -> R.string.library_podcasts
     }
 
 /** The filters in a row that scrolls with large fonts, and "On this phone" under them. */
@@ -321,6 +322,18 @@ private fun LazyListScope.rows(
                         navigator.play(queue, at)
                     },
                     showDivider = i < items.songs.lastIndex
+                )
+            }
+
+        is LibraryItems.Shows ->
+            itemsIndexed(items.shows, key = { _, s -> s.id.value }) { i, show ->
+                ItemRow(
+                    title = show.title,
+                    subtitle = show.author,
+                    artworkUrl = show.coverUrl,
+                    placeholderKey = show.title,
+                    onClick = { navigator.openShow(show.id) },
+                    showDivider = i < items.shows.lastIndex
                 )
             }
 

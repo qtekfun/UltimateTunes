@@ -11,9 +11,11 @@ import com.qtekfun.ultimatetunes.availability.PhoneAvailability
 import com.qtekfun.ultimatetunes.core.api.TunesApi
 import com.qtekfun.ultimatetunes.core.api.model.ArtistId
 import com.qtekfun.ultimatetunes.core.api.model.PlaylistId
+import com.qtekfun.ultimatetunes.core.api.model.PodcastShowId
 import com.qtekfun.ultimatetunes.core.library.CatalogSync
 import com.qtekfun.ultimatetunes.core.library.LibraryRepository
 import com.qtekfun.ultimatetunes.core.library.OfflineChanges
+import com.qtekfun.ultimatetunes.core.library.PodcastLibrary
 import com.qtekfun.ultimatetunes.core.player.offline.CollectionKind
 import com.qtekfun.ultimatetunes.playback.OfflineControls
 import com.qtekfun.ultimatetunes.ui.model.AlbumTile
@@ -24,6 +26,7 @@ import com.qtekfun.ultimatetunes.ui.model.PlaylistTile
 import com.qtekfun.ultimatetunes.ui.model.Refresher
 import com.qtekfun.ultimatetunes.ui.model.TrackTile
 import com.qtekfun.ultimatetunes.ui.model.contentState
+import com.qtekfun.ultimatetunes.ui.model.coverUrl
 import com.qtekfun.ultimatetunes.ui.model.syncError
 import com.qtekfun.ultimatetunes.ui.model.toLoadError
 import com.qtekfun.ultimatetunes.ui.model.toTile
@@ -45,8 +48,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** What the Library shows; podcasts will be one more (PLAN Wave 5). */
-enum class LibraryFilter { PLAYLISTS, ALBUMS, ARTISTS, SONGS }
+/** What the Library shows. */
+enum class LibraryFilter { PLAYLISTS, ALBUMS, ARTISTS, SONGS, PODCASTS }
 
 /** The list of one [LibraryFilter]. */
 sealed interface LibraryItems {
@@ -72,7 +75,20 @@ sealed interface LibraryItems {
         override val filter get() = LibraryFilter.SONGS
         override val isEmpty get() = songs.isEmpty()
     }
+
+    data class Shows(val shows: List<ShowTile>) : LibraryItems {
+        override val filter get() = LibraryFilter.PODCASTS
+        override val isEmpty get() = shows.isEmpty()
+    }
 }
+
+/** A followed show of the Library. */
+data class ShowTile(
+    val id: PodcastShowId,
+    val title: String,
+    val author: String?,
+    val coverUrl: String?
+)
 
 /** "New playlist" under way and how it ended. */
 data class NewPlaylist(
@@ -113,11 +129,19 @@ class LibraryViewModel @Inject constructor(
     private val changes: OfflineChanges,
     private val phone: PhoneAvailability,
     downloads: OfflineLibrary,
-    private val offline: OfflineControls
+    private val offline: OfflineControls,
+    private val podcasts: PodcastLibrary
 ) : ViewModel() {
     private val newPlaylist = MutableStateFlow(NewPlaylist())
 
-    val refresher = Refresher(viewModelScope) { sync.syncError() }
+    val refresher = Refresher(viewModelScope) {
+        if (savedState.get<String>(KEY_FILTER) == LibraryFilter.PODCASTS.name) {
+            // The sync only says whether it could read everything.
+            sync.syncError() ?: LoadError.NETWORK.takeUnless { podcasts.sync() }
+        } else {
+            sync.syncError()
+        }
+    }
 
     private val filter: Flow<LibraryFilter> =
         savedState.getStateFlow(KEY_FILTER, LibraryFilter.PLAYLISTS.name)
@@ -169,6 +193,7 @@ class LibraryViewModel @Inject constructor(
 
     fun select(filter: LibraryFilter) {
         savedState[KEY_FILTER] = filter.name
+        if (filter == LibraryFilter.PODCASTS) viewModelScope.launch { podcasts.sync() }
     }
 
     fun setOnPhoneOnly(value: Boolean) {
@@ -237,6 +262,14 @@ class LibraryViewModel @Inject constructor(
         LibraryFilter.SONGS -> combine(repository.songs(), keptTo) { all, only ->
             val shown = all.filter { only == null || only.phoneId(it.id) != null }
             LibraryItems.Songs(shown.map { it.toTile(api) })
+        }
+
+        // No episode is kept on the phone yet (T48): "On this phone" shows none.
+        LibraryFilter.PODCASTS -> combine(podcasts.followedShows(), keptTo) { all, only ->
+            val shown = if (only == null) all else emptyList()
+            LibraryItems.Shows(
+                shown.map { ShowTile(it.id, it.title, it.author, api.coverUrl(it.coverArt)) }
+            )
         }
     }
 
