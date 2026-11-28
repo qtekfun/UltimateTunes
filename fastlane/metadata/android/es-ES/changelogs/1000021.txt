@@ -1,0 +1,1 @@
+Servidor: episodios de podcast (descarga, escucha y caducidad). La app aún no los muestra.
