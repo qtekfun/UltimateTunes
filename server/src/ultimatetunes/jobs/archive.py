@@ -42,15 +42,15 @@ def _archive(  # noqa: PLR0913 - the decision and the context of one complete
 ) -> None:
     if job.library_path is None:
         raise InvalidStateTransition("complete needs a registered libraryPath")
-    if path != job.library_path or track_id != job.track_id:
+    if path != job.library_path or track_id != job.song_id:
         raise Conflict("complete does not match the registration")
-    size = conn.execute("SELECT size_bytes FROM tracks WHERE id = ?", (job.track_id,)).scalar()
+    size = conn.execute("SELECT size_bytes FROM tracks WHERE id = ?", (job.song_id,)).scalar()
     if not library.exists(path) or library.size(path) != size:
         raise Conflict("the archived file is missing or has another size")
     conn.execute(
         "UPDATE tracks SET status = 'ready', path = ?, archived_at = ?, updated_at = ?"
         " WHERE id = ?",
-        (path, now, now, job.track_id),
+        (path, now, now, job.song_id),
     )
 
 
@@ -72,10 +72,10 @@ def _merge(conn: Connection, job: Job, track_id: str, now: str) -> None:
     target = _target(conn, job.merge_into_track_id)
     if track_id not in (job.merge_into_track_id, target):
         raise Conflict("complete does not match the merge decision")
-    move_track_references(conn, job.track_id, target)
+    move_track_references(conn, job.song_id, target)
     conn.execute(
         "UPDATE tracks SET status = 'merged', merged_into = ?, updated_at = ? WHERE id = ?",
-        (target, now, job.track_id),
+        (target, now, job.song_id),
     )
 
 

@@ -318,7 +318,7 @@ async def test_a_song_archived_before_its_first_byte_comes_from_the_library(live
     async with anyio.create_task_group() as group:
         listening = start(live, group, endpoint="download")
         dl = await requested(live)
-        track_id = dl.claimed.job.track_id
+        track_id = dl.claimed.job.song_id
         archive(live, track_id, dl.job_id)
         await listening.done.wait()
     assert listening.status == 200

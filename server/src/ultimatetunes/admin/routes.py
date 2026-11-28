@@ -972,12 +972,23 @@ def retry_job(request: Request, job_id: str, post: PostedDep) -> Response:
             raise NotFound("No such job")
         if job.state not in ("failed", "cancelled"):
             raise Conflict("Only failed or cancelled downloads can be retried")
-        services.jobs.enqueue(
-            track_id=job.track_id,
-            video_id=job.yt_video_id,
-            priority=max(job.priority, PRIORITY_KEEP),
-            requested_by=post.admin.user.id,
-        )
+        if job.episode_id is not None:
+            # Never lifted to a song's priority (SPEC §11, T41).
+            with services.db.transaction() as conn:
+                services.jobs.enqueue_episode_in(
+                    conn,
+                    episode_id=job.episode_id,
+                    video_id=job.yt_video_id,
+                    priority=job.priority,
+                    requested_by=post.admin.user.id,
+                )
+        else:
+            services.jobs.enqueue(
+                track_id=job.song_id,
+                video_id=job.yt_video_id,
+                priority=max(job.priority, PRIORITY_KEEP),
+                requested_by=post.admin.user.id,
+            )
     except TunesError as exc:
         return _jobs_error(request, post.admin, exc)
     with services.db.transaction() as conn:

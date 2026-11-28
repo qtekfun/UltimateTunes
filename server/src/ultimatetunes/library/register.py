@@ -199,7 +199,8 @@ class Registrar:
 
     def _leased(self, conn: Connection, job_id: str, lease_id: str, now: str) -> _Job:
         row = conn.execute(
-            "SELECT id, track_id, state, lease_id, lease_expires_at, attempt_seq, placed_path,"
+            "SELECT id, kind, track_id, state, lease_id, lease_expires_at, attempt_seq,"
+            " placed_path,"
             " placed_sha256 FROM jobs WHERE id = ?",
             (job_id,),
         ).fetchone()
@@ -213,6 +214,8 @@ class Registrar:
             or str(expires) <= now
         ):
             raise LeaseLost()
+        if row["kind"] != "download":
+            raise Conflict("not a song job")
         placed, placed_sha = row["placed_path"], row["placed_sha256"]
         return _Job(
             str(row["id"]),

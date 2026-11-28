@@ -121,6 +121,22 @@ class DownloadGate:
 
     # ------------------------------------------------------------------ requests
 
+    def check_new_episode(
+        self, conn: Connection, episode_id: str, requested_by: str | None
+    ) -> None:
+        """`check_new_download` for a podcast episode, with the episode duration limit."""
+        duration_ms = conn.execute(
+            "SELECT duration_ms FROM podcast_episodes WHERE id = ?", (episode_id,)
+        ).scalar()
+        limit = self._limits.max_episode_duration_s
+        if duration_ms is not None and int(str(duration_ms)) / 1000 > limit:
+            raise InvalidParameter(
+                f"Episodes longer than {limit} seconds are not downloaded by this server"
+            )
+        self.check_space()
+        if requested_by is not None:
+            self._check_user(conn, requested_by)
+
     def check_duration(self, duration_s: float | None) -> None:
         if self._limits.too_long(duration_s):
             raise InvalidParameter(
