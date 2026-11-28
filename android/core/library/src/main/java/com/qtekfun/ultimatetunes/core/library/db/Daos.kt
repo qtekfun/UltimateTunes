@@ -199,6 +199,10 @@ internal abstract class SyncDao {
         deleteCatalog()
         deleteMeta()
         deletePendingChanges()
+        deletePodcastShows()
+        deletePodcastEpisodes()
+        deletePodcastProgress()
+        deletePodcastState()
     }
 
     /** Forgets everything and records that what comes next belongs to `ownerId`. */
@@ -236,6 +240,18 @@ internal abstract class SyncDao {
 
     @Query("DELETE FROM pending_changes")
     protected abstract suspend fun deletePendingChanges()
+
+    @Query("DELETE FROM podcast_shows")
+    protected abstract suspend fun deletePodcastShows()
+
+    @Query("DELETE FROM podcast_episodes")
+    protected abstract suspend fun deletePodcastEpisodes()
+
+    @Query("DELETE FROM podcast_progress")
+    protected abstract suspend fun deletePodcastProgress()
+
+    @Query("DELETE FROM podcast_state")
+    protected abstract suspend fun deletePodcastState()
 
     // The default conflict strategy aborts: a listing that repeats an id fails the whole replace.
     @Insert

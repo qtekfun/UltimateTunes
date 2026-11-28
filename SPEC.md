@@ -615,3 +615,7 @@ Reports in `docs/spikes/`. Where two reports disagreed, the text below is the de
 ### Taken — automatic download (T43, 2026-11-28)
 - A new episode is queued once: a freed, deleted or cancelled one never comes back on its own. One refused by the limits is tried again after a later refresh.
 - "Published after it was turned on" uses the publication date, or, when unknown, the show's last check before the episode appeared; the first page of a show is never new.
+
+### Taken — podcasts on the phone (T45, 2026-11-28)
+- The catalog keeps the followed shows, their 30 newest episodes, the episodes in progress and the progress. Older episodes are paged from the server.
+- Progress made offline is not queued with the playlist changes: only the last state of each episode is kept and sent, since the newest wins on the server.

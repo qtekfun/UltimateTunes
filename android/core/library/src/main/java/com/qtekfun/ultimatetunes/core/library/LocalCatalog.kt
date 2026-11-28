@@ -7,6 +7,7 @@ import android.content.Context
 import androidx.room3.Room
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import com.qtekfun.ultimatetunes.core.api.PodcastsApi
 import com.qtekfun.ultimatetunes.core.api.ServerConfigSource
 import com.qtekfun.ultimatetunes.core.api.TunesApi
 import com.qtekfun.ultimatetunes.core.library.db.CatalogDatabase
@@ -18,8 +19,12 @@ import kotlinx.coroutines.Dispatchers
 class LocalCatalog private constructor(
     val repository: LibraryRepository,
     val sync: CatalogSync,
-    val changes: OfflineChanges
+    val changes: OfflineChanges,
+    private val podcastsOver: (PodcastsApi) -> PodcastLibrary
 ) {
+    /** The podcast part of this catalog, read from [api]. Call once and keep the result. */
+    fun podcasts(api: PodcastsApi): PodcastLibrary = podcastsOver(api)
+
     companion object {
         private const val FILE = "catalog.db"
 
@@ -82,7 +87,16 @@ class LocalCatalog private constructor(
                 ),
                 syncer,
                 DefaultOfflineChanges(syncer, clock)
-            )
+            ) { podcasts ->
+                DefaultPodcastLibrary(
+                    podcasts,
+                    database,
+                    syncer,
+                    configSource,
+                    clock,
+                    holdChanges
+                )
+            }
         }
     }
 }

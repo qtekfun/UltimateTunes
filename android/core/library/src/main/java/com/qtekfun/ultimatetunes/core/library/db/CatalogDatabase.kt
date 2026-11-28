@@ -16,10 +16,14 @@ import androidx.room3.RoomDatabase
         PlaylistEntity::class,
         PlaylistEntryEntity::class,
         MetaEntity::class,
-        PendingChangeEntity::class
+        PendingChangeEntity::class,
+        PodcastShowEntity::class,
+        PodcastEpisodeEntity::class,
+        PodcastProgressEntity::class,
+        PodcastStateEntity::class
     ],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)]
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)]
 )
 internal abstract class CatalogDatabase : RoomDatabase() {
     abstract fun browse(): BrowseDao
@@ -27,4 +31,6 @@ internal abstract class CatalogDatabase : RoomDatabase() {
     abstract fun sync(): SyncDao
 
     abstract fun queue(): QueueDao
+
+    abstract fun podcasts(): PodcastDao
 }
