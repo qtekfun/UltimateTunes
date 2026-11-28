@@ -10,4 +10,13 @@
     <string name="podcast_more">Más episodios</string>
     <string name="podcast_minutes">%1$d min</string>
     <string name="podcast_played">Escuchado</string>
+    <string name="podcast_episode">Episodio</string>
+    <string name="podcast_mark_played">Marcar como escuchado</string>
+    <string name="podcast_mark_unplayed">Marcar como no escuchado</string>
+    <string name="podcast_keep">Conservar en el servidor</string>
+    <string name="podcast_server_download">Descargar al servidor</string>
+    <string name="podcast_server_downloading">El servidor lo está descargando</string>
+    <string name="podcast_server_ready">Listo en el servidor</string>
+    <string name="podcast_chapters">Capítulos</string>
+    <string name="podcast_open_show">Ir al programa</string>
 </resources>

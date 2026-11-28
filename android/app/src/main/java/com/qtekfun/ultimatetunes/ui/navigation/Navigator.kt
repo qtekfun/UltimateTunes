@@ -6,6 +6,7 @@ package com.qtekfun.ultimatetunes.ui.navigation
 import androidx.compose.runtime.Immutable
 import com.qtekfun.ultimatetunes.core.api.model.AlbumId
 import com.qtekfun.ultimatetunes.core.api.model.ArtistId
+import com.qtekfun.ultimatetunes.core.api.model.EpisodeId
 import com.qtekfun.ultimatetunes.core.api.model.PlaylistId
 import com.qtekfun.ultimatetunes.core.api.model.PodcastShowId
 import com.qtekfun.ultimatetunes.core.api.model.SongId
@@ -24,6 +25,7 @@ data class Navigator(
     val openPlaylist: (PlaylistId) -> Unit = {},
     val openStation: (SongId) -> Unit = {},
     val openShow: (PodcastShowId) -> Unit = {},
+    val openEpisode: (EpisodeId) -> Unit = {},
     /** The Charts list (from Home). */
     val openCharts: () -> Unit = {},
     /** A page every tab can open ([LibraryPage]). */
