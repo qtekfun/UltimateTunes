@@ -18,7 +18,9 @@ from starlette.concurrency import run_in_threadpool
 
 from ultimatetunes.core.clock import format_ts
 from ultimatetunes.core.ratelimit import Limit
+from ultimatetunes.db.driver import Connection
 from ultimatetunes.errors import FeatureDisabled, NotFound, RateLimited, TunesError
+from ultimatetunes.jobs.queue import _Jobs
 from ultimatetunes.podcasts.catalog import CatalogShow, EpisodeHit, ShowEpisode, ShowHit
 from ultimatetunes.podcasts.ids import (
     PodcastId,
@@ -41,6 +43,8 @@ from ultimatetunes.podcasts.views import (
 )
 from ultimatetunes.search.catalog import Thumbnail
 from ultimatetunes.search.service import USER_BUCKET, search_settings
+from ultimatetunes.streaming.state import Start, plan_start
+from ultimatetunes.streaming.watch import view_of
 
 if TYPE_CHECKING:
     from ultimatetunes.core.services import Services
@@ -288,7 +292,7 @@ class PodcastService:
                 row.size_bytes,
                 row.content_type,
                 progress.get(row.id),
-                _download(row),
+                _download(repo.conn, row),
             )
             for row in rows
         ]
@@ -454,10 +458,19 @@ class PodcastService:
         )
 
 
-def _download(row: EpisodeRow) -> Download | None:
-    """The download state of an episode as far as its row says; T43 adds the job's progress."""
-    if row.state == "downloading":
-        return Download()
+def _download(conn: Connection, row: EpisodeRow) -> Download | None:
+    """The download of an episode: its job's progress while it runs, or why it failed."""
     if row.state == "failed":
         return Download(error_code=row.error_code or "download_failed")
-    return None
+    if row.state != "downloading":
+        return None
+    found = conn.execute("SELECT id FROM jobs WHERE episode_id = ?", (row.id,)).scalar()
+    job = None if found is None else _Jobs(conn).by_id(str(found))
+    if job is None:
+        return Download()
+    return Download(
+        progress=min(max(job.progress, 0.0), 1.0),
+        bytes_downloaded=job.bytes_downloaded,
+        size_bytes=job.expected_size,
+        streamable=isinstance(plan_start(view_of(job)), Start),
+    )

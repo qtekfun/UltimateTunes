@@ -255,11 +255,19 @@ class StreamingWhileDownloading:
             await self._services.catalog.track(video)
         else:
             job = await run_in_threadpool(self._job_of, target.id)
+        return await self._head_of(req, job, download=download) or await self._library(
+            req, download=download
+        )
+
+    async def _head_of(
+        self, req: "SubsonicRequest", job: Job | None, *, download: bool
+    ) -> Response | None:
+        """The headers of a `HEAD` while `job` runs; None once its file is archived."""
         plan = plan_start(view_of(job)) if job is not None else Wait()
         if isinstance(plan, Fail):
             raise StreamFailed()
         if isinstance(plan, Archived):
-            return await self._library(req, download=download)
+            return None
         if isinstance(plan, Wait):
             # Nothing is known yet, and a HEAD never starts a download.
             return headers_only(200, {"Accept-Ranges": "none", "Cache-Control": "no-store"})
@@ -267,6 +275,25 @@ class StreamingWhileDownloading:
         if answer.cursor is None:
             return Response(status_code=answer.status, headers=answer.headers)
         return headers_only(answer.status, answer.headers)
+
+    # ------------------------------------------------------------------ episodes (podcasts.stream)
+
+    async def head_job(
+        self, req: "SubsonicRequest", job_id: str | None, *, download: bool
+    ) -> Response:
+        job = None
+        if job_id is not None:
+            job = await run_in_threadpool(self._services.jobs.get, job_id)
+            if job is not None and job.state == "ready":
+                job = None  # its file was freed: nothing is known until it is asked again
+        found = await self._head_of(req, job, download=download)
+        return found or headers_only(200, {"Accept-Ranges": "none", "Cache-Control": "no-store"})
+
+    async def follow_job(
+        self, req: "SubsonicRequest", job_id: str, *, download: bool
+    ) -> Response | None:
+        """`_stream`: the bytes of the job's download; None when it is archived already."""
+        return await self._stream(req, job_id, download=download)
 
     # ------------------------------------------------------------------ GET
 

@@ -128,18 +128,43 @@ class Expirer:
         with self._db.transaction() as conn:
             if not self._still_due(conn, expired, policy, now):
                 return False
-            conn.execute(
-                "UPDATE podcast_episodes SET state = 'remote', path = NULL, content_type = NULL,"
-                " size_bytes = NULL, error_code = NULL, downloaded_at = NULL, updated_at = ?"
-                " WHERE id = ?",
-                (format_ts(now), expired.episode_id),
-            )
-            # A `ready` job row would make the next play reuse it instead of downloading.
-            conn.execute(
-                "DELETE FROM jobs WHERE kind = 'episode' AND episode_id = ?"
-                " AND state NOT IN ('downloading', 'tagging')",
-                (expired.episode_id,),
-            )
+            return self._reset(conn, expired.episode_id, expired.path, now)
+
+    def free_now(self, episode_id: str) -> bool:
+        """Frees a downloaded episode whatever the rules say (an admin's delete)."""
+        with self._db.read() as conn:
+            row = conn.execute(_DOWNLOADED + " AND e.id = ?", (episode_id,)).fetchone()
+        if row is None:
+            return False
+        episode = _episode(row)
+        with self._db.transaction() as conn:
+            changed = self._reset(conn, episode_id, episode.path, self._clock.now())
+        if changed:
+            try:
+                self._library.delete(episode.path)
+            except (OSError, PathRejected) as exc:
+                log.warning(
+                    "the file of episode %s was left on disk (%s)", episode_id, type(exc).__name__
+                )
+        return changed
+
+    @staticmethod
+    def _reset(conn: Connection, episode_id: str, path: str, now: datetime) -> bool:
+        """Back to `remote`; False when its file is not `path` any more."""
+        changed = conn.execute(
+            "UPDATE podcast_episodes SET state = 'remote', path = NULL, content_type = NULL,"
+            " size_bytes = NULL, error_code = NULL, downloaded_at = NULL, updated_at = ?"
+            " WHERE id = ? AND state = 'ready' AND path = ?",
+            (format_ts(now), episode_id, path),
+        ).rowcount
+        if changed != 1:
+            return False
+        # A `ready` job row would make the next play reuse it instead of downloading.
+        conn.execute(
+            "DELETE FROM jobs WHERE kind = 'episode' AND episode_id = ?"
+            " AND state NOT IN ('downloading', 'tagging')",
+            (episode_id,),
+        )
         return True
 
     async def run_forever(self, interval_s: float) -> None:
