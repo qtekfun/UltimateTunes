@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 UltimateTunes contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The OpenSubsonic podcast endpoints. Stubs until PLAN T42 to T44."""
+"""The OpenSubsonic podcast endpoints. Stubs until PLAN T43 and T44; the
+shows are in `podcast_shows`."""
 
 from ultimatetunes.errors import FeatureNotImplemented
 from ultimatetunes.subsonic.router import Payload, SubsonicRequest, SubsonicRouter
@@ -13,13 +14,7 @@ def _stub(_req: SubsonicRequest) -> Payload:
 
 
 for _name in (
-    "getPodcasts",
-    "getNewestPodcasts",
-    "getPodcastEpisode",
-    "createPodcastChannel",
-    "deletePodcastChannel",
     "downloadPodcastEpisode",
     "deletePodcastEpisode",
-    "refreshPodcasts",
 ):
     router.endpoint(_name)(_stub)

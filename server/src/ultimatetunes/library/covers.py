@@ -39,6 +39,8 @@ from ultimatetunes.errors import NotFound, PathRejected, UpstreamUnavailable
 from ultimatetunes.ids.resolve import tracks_for_videos
 from ultimatetunes.ids.virtual import CoverId, parse_cover_id
 from ultimatetunes.library.settings import LibrarySettings
+from ultimatetunes.podcasts import covers as podcast_covers
+from ultimatetunes.podcasts import ids as podcast_ids
 from ultimatetunes.search.guard import charge_caller, user_limit
 from ultimatetunes.search.service import search_settings
 
@@ -408,6 +410,8 @@ class Covers:
         return thumb.url
 
     async def image(self, raw_id: str, user_id: str) -> Image:
+        if podcast_ids.is_cover_id(raw_id):
+            return await self._podcast_image(raw_id)
         cover = parse_cover_id(raw_id)
         found, url = await run_in_threadpool(self._library, cover, user_id)
         if found is not None:
@@ -419,6 +423,19 @@ class Covers:
         if cached is not None:
             return Image(cached[1], data=cached[0])
         url = url or await self._thumbnail_url(cover)
+        return await self._fetched(key, url)
+
+    async def _podcast_image(self, raw_id: str) -> Image:
+        podcast_ids.parse_cover_id(raw_id)
+        cached = await run_in_threadpool(self.cache.get, raw_id)
+        if cached is not None:
+            return Image(cached[1], data=cached[0])
+        url = await podcast_covers.thumbnail_url(self._services, raw_id)
+        if url is None:
+            raise not_found()
+        return await self._fetched(raw_id, url)
+
+    async def _fetched(self, key: str, url: str) -> Image:
         # The image itself is one more upstream request made for this user (search/guard.py).
         await charge_caller(self._services.rate_limiter, user_limit(search_settings()))
         data, content_type = await fetch(url, self._settings.cover_fetch_timeout_s)

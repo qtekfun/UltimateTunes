@@ -119,6 +119,10 @@ The admin's own guide is [admin-guide.md](admin-guide.md); deployment examples a
 | `UT_SEARCH_USER_BURST` | `20` | api | Burst of each user's external searches. |
 | `UT_CATALOG_USER_RATE_PER_S` | `0.5` | api | Each user's budget of uncached catalog lookups (album, artist, track, radio, playlist, covers); past it 429 until it refills. Shown per user in the panel. |
 | `UT_CATALOG_USER_BURST` | `60` | api | Burst of each user's catalog lookups. |
+| `UT_PODCAST_REFRESH_INTERVAL_S` | `14400` | api | How often a followed podcast show is checked for new episodes (at least an hour; shows are spread over up to a quarter more). |
+| `UT_PODCAST_REFRESH_TICK_S` | `60` | api | How often the api looks for shows that are due; `0` turns the scheduled refresh off. |
+| `UT_PODCAST_REFRESH_BACKOFF_MAX_S` | `86400` | api | Longest wait for a show whose checks keep failing (the interval doubles each time). |
+| `UT_PODCAST_BACK_CATALOG_MAX` | `500` | api | Episodes of a show the older ones are fetched up to. |
 | `UT_RADIO` | `true` | api | Off: radio and similar songs answer "feature disabled". |
 | `UT_RECOMMENDATIONS` | `true` | api | Off (or `UT_RADIO` off): `/ut/v1/recommendations` answers "feature disabled". Recommendations seed the YouTube Music radio from your own plays and favourites. |
 | `UT_RECOMMENDATION_SEEDS` | `4` | api | How many of your most-played and favourite songs seed the recommendations (one radio each). |

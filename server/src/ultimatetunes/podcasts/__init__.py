@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Podcasts (docs/podcasts.md, PLAN Wave 5). Separate from the music: episodes are not tracks.
 
-T41 ships the catalog records and `FakePodcastCatalog`, and stubs of `/ut/v1/podcasts`
-(`routes.py`), of the OpenSubsonic endpoints (`subsonic/routes/podcasts.py`) and of
-`registerEpisode` (`internal_api.py`). T42 to T44 implement them.
+Shows (T42): the catalog (`ytmusic`, `parse`, `guard`; `fake` in tests), the database
+(`repository`, `pages`), the caller's view (`service`, `views`), the scheduled refresh
+(`refresh`, `web`) and `/ut/v1` routes (`show_routes`). Progress (T44): `progress`,
+`progress_routes`. The other operations are stubs
+(`routes.py`, `subsonic/routes/podcasts.py`, `internal_api.py`) until T43.
 """

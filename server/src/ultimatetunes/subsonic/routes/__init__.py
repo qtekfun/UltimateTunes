@@ -9,6 +9,7 @@ from ultimatetunes.subsonic.routes import (
     lyrics,
     media,
     playlists,
+    podcast_shows,
     podcasts,
     queue,
     radio,
@@ -27,4 +28,5 @@ ROUTERS: tuple[SubsonicRouter, ...] = (
     queue.router,
     radio.router,
     podcasts.router,
+    podcast_shows.router,
 )

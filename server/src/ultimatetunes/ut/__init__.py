@@ -15,7 +15,7 @@ where the contract allows anonymous calls, `public_router`:
 | `radio/routes.py` | `/ut/v1/radio`, `/ut/v1/listen-now` | T07 |
 | `imports/routes.py` | `/ut/v1/imports` | T11 |
 | `youtube/routes.py` | `/ut/v1/youtube-cookies` (admin only) | D14 |
-| `podcasts/routes.py` | `/ut/v1/podcasts/…` (stubs) | T42, T44 |
+| `podcasts/routes.py` | `/ut/v1/podcasts/…` (parts still stubs) | T42 to T44 |
 
 Errors are `TunesError`s rendered as problems by the app's exception handler.
 """

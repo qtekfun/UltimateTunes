@@ -217,6 +217,21 @@ class GuardedCatalog:
             _tracks_of,
         )
 
+    async def lookup[T](  # noqa: PLR0913 - the whole policy of one lookup
+        self,
+        key: str,
+        ttl: float,
+        load: Callable[[], Awaitable[T]],
+        decode: Callable[[str], T],
+        *,
+        encode: Callable[[T], str],
+        metered: bool = True,
+        cost: int = 1,
+    ) -> T:
+        """Another kind of YouTube Music record (podcasts) under the same cache, budgets, retry
+        and breaker. `cost`: the requests one `load` makes, each one token of the shared bucket."""
+        return await self._get(key, ttl, load, decode, metered=metered, encode=encode, cost=cost)
+
     async def breaker_state(self) -> BreakerState:
         is_open = await run_in_threadpool(self._cache.get, BREAKER_OPEN)
         return BreakerState(is_open is not None, await self._level())
@@ -232,6 +247,8 @@ class GuardedCatalog:
         tracks: Callable[[T], Iterable[CatalogTrack]] | None = None,
         *,
         metered: bool = True,
+        encode: Callable[[T], str] = codec.encode,
+        cost: int = 1,
     ) -> T:
         cached = await self._cached(key, decode)
         if cached is not None:
@@ -241,7 +258,8 @@ class GuardedCatalog:
         if metered:
             await self._charge_caller()
         return await self._inflight.run(
-            f"catalog:{key}", lambda: self._load(key, ttl, load, tracks)
+            f"catalog:{key}",
+            lambda: self._load(key, ttl, load, tracks=tracks, encode=encode, cost=cost),
         )
 
     async def _cached[T](self, key: str, decode: Callable[[str], T]) -> T | None:
@@ -254,23 +272,27 @@ class GuardedCatalog:
             log.warning("dropping an unreadable catalog cache entry")
             return None
 
-    async def _load[T](
+    async def _load[T](  # noqa: PLR0913 - passed through from `_get`
         self,
         key: str,
         ttl: float,
         load: Callable[[], Awaitable[T]],
+        *,
         tracks: Callable[[T], Iterable[CatalogTrack]] | None,
+        encode: Callable[[T], str],
+        cost: int,
     ) -> T:
         if await run_in_threadpool(self._cache.get, BREAKER_OPEN) is not None:
             raise CatalogThrottled()
-        value = await self._attempts(key, load)
-        await run_in_threadpool(self._store, key, ttl, value, tracks)
+        value = await self._attempts(key, load, cost)
+        await run_in_threadpool(self._store, key, encode(value), ttl, tracks_of(value, tracks))
         return value
 
-    async def _attempts[T](self, key: str, load: Callable[[], Awaitable[T]]) -> T:
+    async def _attempts[T](self, key: str, load: Callable[[], Awaitable[T]], cost: int) -> T:
         retried = False
         while True:
-            await self._token()
+            for _ in range(cost):
+                await self._token()
             try:
                 value = await load()
             except CatalogNotFound:
@@ -294,15 +316,9 @@ class GuardedCatalog:
             await self._close_breaker()
             return value
 
-    def _store[T](
-        self,
-        key: str,
-        ttl: float,
-        value: T,
-        tracks: Callable[[T], Iterable[CatalogTrack]] | None,
-    ) -> None:
-        self._cache.set(key, codec.encode(value), ttl)
-        for item in tracks(value) if tracks else ():
+    def _store(self, key: str, value: str, ttl: float, tracks: Iterable[CatalogTrack]) -> None:
+        self._cache.set(key, value, ttl)
+        for item in tracks:
             self._cache.set(f"track:{item.video_id}", codec.encode(item), TTL_TRACK)
 
     async def _charge_caller(self) -> None:
@@ -345,6 +361,12 @@ class GuardedCatalog:
     async def _close_breaker(self) -> None:
         if await run_in_threadpool(self._cache.get, BREAKER_LEVEL) is not None:
             await run_in_threadpool(self._cache.delete, BREAKER_LEVEL)
+
+
+def tracks_of[T](
+    value: T, tracks: Callable[[T], Iterable[CatalogTrack]] | None
+) -> Iterable[CatalogTrack]:
+    return tracks(value) if tracks else ()
 
 
 def user_limit(settings: SearchSettings) -> Limit:
