@@ -31,7 +31,7 @@ from ultimatetunes_ipod.safety.identify import DeviceInfo, Model, identify
 from ultimatetunes_ipod.safety.lock import VolumeLock
 from ultimatetunes_ipod.safety.plan import SyncOutput, build_plan, execute
 from ultimatetunes_ipod.sync import diff as differ
-from ultimatetunes_ipod.sync import identity
+from ultimatetunes_ipod.sync import identity, plays
 from ultimatetunes_ipod.sync.server import Manifest, ManifestTrack
 
 log = logging.getLogger(__name__)
@@ -74,9 +74,20 @@ class Outcome:
     removed: int = 0
     kept: int = 0
     skipped: int = 0
+    plays: int = 0  # tracks with plays found on the device
     errors: list[str] = field(default_factory=list)
     plan: list[str] = field(default_factory=list)
     backup: Path | None = None
+
+
+@dataclass(frozen=True)
+class _Session:
+    """What one sync talks to: its options, the server, the device's id there, its start."""
+
+    options: Options
+    remote: Remote
+    device_id: str
+    started: datetime
 
 
 class SyncError(IpodError):
@@ -172,11 +183,22 @@ def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
         plan=[f"+ {t.artist} - {t.title}" for t in diff.add]
         + [f"- {t.artist} - {t.title}" for t in diff.remove],
     )
-    if not options.apply or not (diff.add or diff.remove):
-        outcome.status = "dry-run" if not options.apply else "ok"
+    counts_file = lib / "Play Counts"
+    found = plays.collect(
+        counts_file.read_bytes() if counts_file.is_file() else None, tracks, manifest.tracks
+    )
+    outcome.plays = len(found)
+    if not options.apply:
+        return outcome
+    started = options.now()
+    session = _Session(options, remote, device_id, started)
+    if not (diff.add or diff.remove):
+        outcome.status = "ok"
+        if found or plays.load(options.state_dir / plays.PENDING):
+            with VolumeLock(options.volume, clock=options.now, pid=options.pid):
+                _deliver(session, found, outcome)
         return outcome
 
-    started = options.now()
     work = options.state_dir / "work"
     work.mkdir(parents=True, exist_ok=True)
     with VolumeLock(options.volume, clock=options.now, pid=options.pid):
@@ -195,7 +217,7 @@ def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
             restore(dest, options.volume)
             outcome.errors.append(f"{type(error).__name__}: {error}"[:300])
             outcome.status = "failed"
-            _report(remote, device_id, started, options.now(), outcome)
+            _report(session, outcome)
             return outcome
         finally:
             for path in work.glob("*"):
@@ -204,8 +226,22 @@ def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
     outcome.removed = len(diff.remove)
     outcome.status = "partial" if outcome.errors else "ok"
     _prune(options.state_dir / "backups")
-    _report(remote, device_id, started, options.now(), outcome)
+    _deliver(session, found, outcome)
     return outcome
+
+
+def _deliver(session: _Session, found: dict[str, plays.Play], outcome: Outcome) -> None:
+    """Keep the plays found, consume the device's file, and report them with the sync."""
+    options = session.options
+    pending_file = options.state_dir / plays.PENDING
+    pending = plays.merge(plays.load(pending_file), found)
+    plays.save(pending_file, pending)
+    counts_file = options.volume / layout.ITUNES / plays.FILE
+    if counts_file.is_file():
+        counts_file.replace(counts_file.with_name(plays.FILE + ".bak"))
+    sent, rest = plays.to_report(pending)
+    if _report(session, outcome, sent):
+        plays.save(pending_file, rest)
 
 
 def _download(
@@ -326,20 +362,23 @@ def _prune(folder: Path) -> None:
 
 
 def _report(
-    remote: Remote, device_id: str, started: datetime, finished: datetime, outcome: Outcome
-) -> None:
+    session: _Session, outcome: Outcome, sent: list[dict[str, object]] | None = None
+) -> bool:
     stamp = "%Y-%m-%dT%H:%M:%SZ"
     try:
-        remote.report(
-            device_id,
+        session.remote.report(
+            session.device_id,
             {
-                "startedAt": started.strftime(stamp),
-                "finishedAt": finished.strftime(stamp),
+                "startedAt": session.started.strftime(stamp),
+                "finishedAt": session.options.now().strftime(stamp),
                 "status": outcome.status,
                 "added": outcome.added,
                 "removed": outcome.removed,
                 "errors": outcome.errors[:50],
+                "plays": sent or [],
             },
         )
     except IpodError as error:
         outcome.errors.append(f"the report was not delivered: {error}"[:300])
+        return False
+    return True
