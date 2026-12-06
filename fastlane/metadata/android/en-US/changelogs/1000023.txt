@@ -1,0 +1,1 @@
+Songs now play their studio version instead of a live or clip video, and the web player can favourite songs.
