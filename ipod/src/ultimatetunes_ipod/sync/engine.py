@@ -1,0 +1,345 @@
+# SPDX-FileCopyrightText: 2026 UltimateTunes contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""One sync: the server's manifest against the device, then (with `apply`) the writes.
+
+Order, and why:
+1. Identify the device before anything else (a volume that is not a supported nano is refused
+   before a single file is copied).
+2. Compare. Nothing is written for a dry run.
+3. Take the lock and a verified backup, then download every new copy to a work folder (a copy
+   that does not match its hash is never used).
+4. Build the whole result in memory (tracks, SQLite set, signatures, artwork) and only then
+   write it in the safe order of `safety.plan` (`iTunesCDB` last).
+5. Read the device back. If it does not verify, restore the backup.
+"""
+
+import logging
+import os
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Protocol
+
+from ultimatetunes_ipod.errors import IpodError
+from ultimatetunes_ipod.itunes import artwork_writer as artwork
+from ultimatetunes_ipod.itunes import cdb_writer, container, entries, sqlite_set, sqlite_writer
+from ultimatetunes_ipod.itunes.container import SignatureStatus
+from ultimatetunes_ipod.safety import backup, layout, restore
+from ultimatetunes_ipod.safety.errors import Unsupported
+from ultimatetunes_ipod.safety.identify import DeviceInfo, Model, identify
+from ultimatetunes_ipod.safety.lock import VolumeLock
+from ultimatetunes_ipod.safety.plan import SyncOutput, build_plan, execute
+from ultimatetunes_ipod.sync import diff as differ
+from ultimatetunes_ipod.sync import identity
+from ultimatetunes_ipod.sync.server import Manifest, ManifestTrack
+
+log = logging.getLogger(__name__)
+
+KEEP_BACKUPS = 3
+_MODELS = {Model.NANO_6: artwork.NANO6, Model.NANO_7: artwork.NANO7}
+_NAMES = {Model.NANO_6: "nano6", Model.NANO_7: "nano7"}
+_SHRINK_GUARD = 0.5  # refuse to remove more than this share of ours unless allowed
+
+
+class Remote(Protocol):
+    def register(self, name: str, model: str, device_key: str) -> str: ...
+
+    def manifest(self, device_id: str) -> Manifest: ...
+
+    def download(self, track_id: str, dest: Path, size: int, sha256: str) -> None: ...
+
+    def report(self, device_id: str, report: dict[str, object]) -> None: ...
+
+
+Cover = Callable[[Path], artwork.RawImage | None]
+
+
+@dataclass(frozen=True)
+class Options:
+    volume: Path
+    state_dir: Path
+    device_name: str = "iPod"
+    apply: bool = False
+    allow_shrink: bool = False
+    now: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
+    urandom: Callable[[int], bytes] = os.urandom
+    pid: int = field(default_factory=os.getpid)
+
+
+@dataclass
+class Outcome:
+    status: str  # ok, partial, failed or dry-run
+    added: int = 0
+    removed: int = 0
+    kept: int = 0
+    skipped: int = 0
+    errors: list[str] = field(default_factory=list)
+    plan: list[str] = field(default_factory=list)
+    backup: Path | None = None
+
+
+class SyncError(IpodError):
+    """The sync stopped on purpose; the message is safe to show."""
+
+
+def _guard(diff: differ.Diff, owned: int, allow: bool) -> None:
+    if not allow and owned and len(diff.remove) > owned * _SHRINK_GUARD and len(diff.remove) > 1:
+        raise SyncError(
+            f"this would remove {len(diff.remove)} of {owned} tracks; "
+            "check the device's sources on the server, or pass --allow-shrink"
+        )
+
+
+def _images(info: DeviceInfo, volume: Path) -> artwork.ArtworkStore:
+    folder = volume / layout.ARTWORK
+    if not (folder / "ArtworkDB").is_file():
+        raise Unsupported("the device has no ArtworkDB")
+    return artwork.ArtworkStore.load(_MODELS[info.model], folder)
+
+
+@dataclass
+class _Covers:
+    images: artwork.ArtworkStore
+    cover_of: Cover
+    taken: set[str]
+    now: datetime
+
+
+def _new_track(
+    item: ManifestTrack, track_id: int, path: Path, covers: _Covers
+) -> tuple[cdb_writer.NewTrack, sqlite_writer.TrackExtras]:
+    dbid = identity.owned_dbid(item.id, item.copy_sha256 or "")
+    location = identity.location_for(dbid, covers.taken)
+    covers.taken.add(location)
+    picture = covers.cover_of(path)
+    image_id = covers.images.add(picture, dbid) if picture is not None else 0
+    new = cdb_writer.NewTrack(
+        track_id=track_id,
+        dbid=dbid,
+        title=item.title or "Unknown",
+        location=location,
+        file_type="M4A",
+        duration_ms=item.duration_ms,
+        size=item.size_bytes,
+        artist=item.artist,
+        album=item.album,
+        album_artist=item.album_artist or item.artist,
+        genre=item.genre,
+        track_number=item.track_number,
+        year=item.year,
+        bitrate_kbps=item.bitrate_kbps or 256,
+        sample_rate=44100,
+        date_added=covers.now,
+        kind_description="AAC audio file",
+        artwork_count=0 if picture is None else 1,
+        artwork_id=image_id,
+    )
+    return new, sqlite_writer.TrackExtras(image_id, 44100, new.bitrate_kbps)
+
+
+def _verify(options: Options, expected: set[int]) -> None:
+    info = identify(options.volume)
+    if info.signature not in (SignatureStatus.VALID, SignatureStatus.LEGACY_SCHEME_4):
+        raise SyncError("the device library has no valid signature after the write")
+    lib = options.volume / layout.ITUNES
+    tree = container.body((lib / "iTunesCDB").read_bytes())
+    found = {t.dbid for t in entries.read_tracks(tree)}
+    if not expected <= found:
+        raise SyncError("the device library does not hold the tracks that were written")
+    report = sqlite_set.inspect_set(lib / sqlite_set.SET_DIR)
+    if not report.healthy:
+        raise SyncError("the SQLite set of the device is not sound after the write")
+
+
+def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
+    info = identify(options.volume)
+    device_id = remote.register(
+        options.device_name, _NAMES[info.model], identity.device_key(info.guid)
+    )
+    manifest = remote.manifest(device_id)
+    lib = options.volume / layout.ITUNES
+    cdb = (lib / "iTunesCDB").read_bytes()
+    tree = container.body(cdb)
+    tracks = entries.read_tracks(tree)
+    diff = differ.compute(manifest.tracks, tracks)
+    owned = sum(1 for t in tracks if identity.is_ours(t.dbid, t.location))
+    _guard(diff, owned, options.allow_shrink)
+    outcome = Outcome(
+        "dry-run",
+        kept=diff.keep,
+        skipped=diff.skipped,
+        plan=[f"+ {t.artist} - {t.title}" for t in diff.add]
+        + [f"- {t.artist} - {t.title}" for t in diff.remove],
+    )
+    if not options.apply or not (diff.add or diff.remove):
+        outcome.status = "dry-run" if not options.apply else "ok"
+        return outcome
+
+    started = options.now()
+    work = options.state_dir / "work"
+    work.mkdir(parents=True, exist_ok=True)
+    with VolumeLock(options.volume, clock=options.now, pid=options.pid):
+        dest = _free_folder(options.state_dir / "backups", started.strftime("%Y%m%d-%H%M%S"))
+        backup(options.volume, dest, options.now)
+        outcome.backup = dest
+        try:
+            downloaded = _download(remote, diff.add, work, outcome)
+            built = _build(options, _Device(info, tree, tracks, cdb), diff, downloaded, cover_of)
+            output = build_plan(built.output)
+            execute(output, options.volume)
+            _verify(options, built.dbids)
+            _delete_files(options.volume, diff.remove)
+        except (IpodError, OSError) as error:
+            log.warning("the sync failed (%s): restoring the backup", type(error).__name__)
+            restore(dest, options.volume)
+            outcome.errors.append(f"{type(error).__name__}: {error}"[:300])
+            outcome.status = "failed"
+            _report(remote, device_id, started, options.now(), outcome)
+            return outcome
+        finally:
+            for path in work.glob("*"):
+                path.unlink(missing_ok=True)
+    outcome.added = len(downloaded)
+    outcome.removed = len(diff.remove)
+    outcome.status = "partial" if outcome.errors else "ok"
+    _prune(options.state_dir / "backups")
+    _report(remote, device_id, started, options.now(), outcome)
+    return outcome
+
+
+def _download(
+    remote: Remote, add: tuple[ManifestTrack, ...], work: Path, outcome: Outcome
+) -> dict[str, Path]:
+    done: dict[str, Path] = {}
+    for item in add:
+        target = work / f"{len(done):06d}.m4a"
+        try:
+            remote.download(item.id, target, item.size_bytes, item.copy_sha256 or "")
+        except IpodError as error:
+            outcome.errors.append(f"download of '{item.title}'"[:300] + f" failed: {error}"[:200])
+            continue
+        done[item.id] = target
+    return done
+
+
+@dataclass
+class _Built:
+    output: SyncOutput
+    dbids: set[int]
+
+
+@dataclass(frozen=True)
+class _Device:
+    info: DeviceInfo
+    tree: bytes
+    tracks: tuple[entries.Track, ...]
+    cdb: bytes
+
+
+def _build(
+    options: Options, device: _Device, diff: differ.Diff, files: dict[str, Path], cover_of: Cover
+) -> _Built:
+    info, tree, tracks, cdb = device.info, device.tree, device.tracks, device.cdb
+    images = _images(info, options.volume)
+    extras = {
+        dbid: sqlite_writer.TrackExtras(e.artwork_id, e.sample_rate, e.bit_rate)
+        for dbid, e in entries.read_extras(tree).items()
+    }
+    old = entries.read_extras(tree)
+    for gone in diff.remove:
+        tree = cdb_writer.remove_track(tree, gone.track_id)
+        extras.pop(gone.dbid, None)
+        image = old[gone.dbid].artwork_id
+        if image and image in images.image_ids:
+            images.release(image)
+    next_id = max((t.track_id for t in tracks), default=0) + 2
+    covers = _Covers(images, cover_of, {t.location for t in tracks}, options.now())
+    music: dict[str, Path] = {}
+    dbids: set[int] = set()
+    for item in diff.add:
+        path = files.get(item.id)
+        if path is None:
+            continue
+        new, extra = _new_track(item, next_id, path, covers)
+        tree = cdb_writer.add_track(tree, new)
+        extras[new.dbid] = extra
+        music[identity.music_key(new.location)] = path
+        dbids.add(new.dbid)
+        next_id += 2
+    cdb_writer.check_tree(tree)
+    out = options.state_dir / "itlp"
+    if out.exists():
+        for stale in out.glob("*"):
+            stale.unlink()
+    now = options.now()
+    sqlite_writer.generate_set(
+        entries.read_tracks(tree),
+        entries.read_playlists(tree),
+        options.volume / layout.ITUNES / sqlite_set.SET_DIR,
+        out,
+        now=now,
+        extras=extras,
+    )
+    sqlite_writer.write_locations_book(out, info.guid, options.urandom(23))
+    art = images.serialise()
+    output = SyncOutput(
+        music=music,
+        ithmb={n: art.files[n] for n in art.changed if n != "ArtworkDB"},
+        artwork_db=art.files["ArtworkDB"],
+        sqlite_files={n: (out / n).read_bytes() for n in sqlite_set.FILES},
+        cbk=(out / sqlite_set.LOCATIONS_BOOK).read_bytes(),
+        itunes_cdb=container.seal(cdb, tree, info.guid, options.urandom(23)),
+    )
+    return _Built(output, dbids)
+
+
+def _free_folder(parent: Path, name: str) -> Path:
+    """`parent/name`, or `parent/name-2`, `-3`... when two syncs start in the same second."""
+    candidate = parent / name
+    number = 2
+    while candidate.exists():
+        candidate = parent / f"{name}-{number}"
+        number += 1
+    return candidate
+
+
+def _delete_files(volume: Path, gone: tuple[entries.Track, ...]) -> None:
+    """Delete the music files of removed tracks, after the new library has been verified. Only
+    names that `identity.music_key` gives and that stay inside `iPod_Control/Music`."""
+    music = (volume / layout.MUSIC).resolve()
+    for track in gone:
+        try:
+            path = (music / identity.music_key(track.location)).resolve()
+        except IndexError:
+            continue
+        if music in path.parents:
+            path.unlink(missing_ok=True)
+
+
+def _prune(folder: Path) -> None:
+    kept = sorted(p for p in folder.iterdir() if p.is_dir())
+    for old in kept[:-KEEP_BACKUPS]:
+        for child in sorted(old.rglob("*"), reverse=True):
+            child.unlink() if child.is_file() else child.rmdir()
+        old.rmdir()
+
+
+def _report(
+    remote: Remote, device_id: str, started: datetime, finished: datetime, outcome: Outcome
+) -> None:
+    stamp = "%Y-%m-%dT%H:%M:%SZ"
+    try:
+        remote.report(
+            device_id,
+            {
+                "startedAt": started.strftime(stamp),
+                "finishedAt": finished.strftime(stamp),
+                "status": outcome.status,
+                "added": outcome.added,
+                "removed": outcome.removed,
+                "errors": outcome.errors[:50],
+            },
+        )
+    except IpodError as error:
+        outcome.errors.append(f"the report was not delivered: {error}"[:300])

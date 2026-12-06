@@ -69,6 +69,9 @@ _LAST_PLAYED = 0x58
 _DATE_ADDED = 0x68
 _DBID = 0x70
 _ARTWORK_COUNT = 0x7C
+_BIT_RATE = 0x38
+_RATE_FIXED = 0x3C
+_ARTWORK_ID = 0x160
 _MAX_RATING = 100
 
 # mhyp, mhip
@@ -307,3 +310,31 @@ def read_playlists(tree: bytes) -> tuple[Playlist, ...]:
                 for chunk in _list_entries(tree, dataset, _MHLP, _MHYP)
             )
     return tuple(result)
+
+
+@dataclass(frozen=True)
+class Extras:
+    """What a track record holds beyond `Track` and a rewrite of the library must keep."""
+
+    track_id: int
+    artwork_id: int  # the image id in the ArtworkDB; 0 for none
+    bit_rate: int  # kilobits per second
+    sample_rate: int  # hertz
+
+
+def read_extras(tree: bytes) -> dict[int, Extras]:
+    """The `Extras` of every track, keyed by database id."""
+    found = [dataset for dataset in tree_module.datasets(tree) if dataset.kind == TRACKS_KIND]
+    if not found:
+        return {}
+    out: dict[int, Extras] = {}
+    for chunk in _list_entries(tree, found[0], _MHLT, _MHIT):
+        at = chunk.offset
+        has_art_id = chunk.header_len >= _ARTWORK_ID + 4
+        out[_u64(tree, at + _DBID)] = Extras(
+            track_id=_u32(tree, at + _TRACK_ID),
+            artwork_id=_u32(tree, at + _ARTWORK_ID) if has_art_id else 0,
+            bit_rate=_u32(tree, at + _BIT_RATE),
+            sample_rate=(_u32(tree, at + _RATE_FIXED) >> 16) or 44100,
+        )
+    return out
