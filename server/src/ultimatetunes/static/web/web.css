@@ -383,6 +383,10 @@ input[type="range"] { accent-color: var(--accent); }
 }
 .pill:hover { background: rgba(255, 255, 255, 0.26); }
 .pill .icon { width: 18px; height: 18px; }
+a.pill { text-decoration: none; }
+.star-pill .icon { fill: none; stroke: currentColor; stroke-width: 2; }
+.star-pill.on .icon { fill: currentColor; }
+.pill[hidden] { display: none; }
 .nowplaying .pill[aria-expanded="true"] { background: #fff; color: #111; }
 
 /* ---------------------------------------------------------------- panels */

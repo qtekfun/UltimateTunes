@@ -183,3 +183,19 @@ def test_signing_in_lands_on_the_home_page(client: TestClient, people: object) -
     assert r.status_code == 303
     assert r.headers["location"] == "/"
     assert "<audio" in client.get("/").text
+
+
+def test_now_playing_has_a_heart_and_add_to_playlist(client: TestClient, ana: str) -> None:
+    """The full-screen view offers both for the current song (player.js fills in the song),
+    in the browser's language, and the signed-out shell has no player to carry them."""
+    page = client.get("/web", headers={"Accept-Language": "en"}).text
+    assert 'data-act="np-star"' in page
+    assert 'aria-pressed="false"' in page
+    assert 'data-t-star-remove="Remove from favourites"' in page
+    assert 'id="np-add"' in page
+    assert "Add to a playlist" in page
+    spanish = client.get("/web", headers={"Accept-Language": "es"}).text
+    assert 'data-t-star-add="Añadir a favoritos"' in spanish
+    assert "Añadir a una lista" in spanish
+    client.cookies.clear()
+    assert 'data-act="np-star"' not in client.get("/web/login").text

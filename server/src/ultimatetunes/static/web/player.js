@@ -33,6 +33,8 @@
     npTitle: el("np-title"),
     npArtist: el("np-artist"),
     npAlbum: el("np-album"),
+    npStar: document.querySelector("#nowplaying [data-act=np-star]"),
+    npAdd: el("np-add"),
     lyricsPanel: el("lyrics-panel"),
     lyricsLines: el("lyrics-lines"),
     npLyrics: el("np-lyrics"),
@@ -298,7 +300,63 @@
 
   // ------------------------------------------------------------------ now playing
 
+  // The heart and "Add to a playlist" of the now-playing view follow the current song.
+  function syncNowPlayingActions() {
+    const song = current();
+    ui.npStar.hidden = !song;
+    ui.npAdd.hidden = !song;
+    if (!song) {
+      return;
+    }
+    const on = Boolean(song.starred);
+    const label = text(on ? "StarRemove" : "StarAdd");
+    ui.npStar.classList.toggle("on", on);
+    ui.npStar.setAttribute("aria-pressed", on ? "true" : "false");
+    ui.npStar.setAttribute("aria-label", label);
+    ui.npStar.title = label;
+    ui.npAdd.setAttribute("href", "/web/add/" + encodeURIComponent(song.id));
+  }
+
+  // Keeps every copy of a song's favourite state (queue, page rows, now playing) in step.
+  function setStarred(id, on) {
+    queue.forEach((s) => {
+      if (s.id === id) {
+        s.starred = on;
+      }
+    });
+    syncNowPlayingActions();
+  }
+
+  function toggleNowPlayingStar() {
+    const song = current();
+    if (!song) {
+      return;
+    }
+    const on = !song.starred;
+    post("/web/star", { kind: "song", id: song.id, on: on ? "1" : "0" })
+      .then((r) => {
+        if (!r.ok) {
+          return Promise.reject(r);
+        }
+        return r.text();
+      })
+      .then((html) => {
+        setStarred(song.id, on);
+        all("#content .song").forEach((row) => {
+          const button = row.dataset.id === song.id ? row.querySelector(".star") : null;
+          if (button) {
+            button.outerHTML = html;
+            if (window.htmx) {
+              window.htmx.process(row);
+            }
+          }
+        });
+      })
+      .catch((r) => showError(r));
+  }
+
   function showSong(song) {
+    syncNowPlayingActions();
     ui.title.textContent = song.title;
     ui.artist.textContent = song.artist;
     ui.npTitle.textContent = song.title;
@@ -759,6 +817,12 @@
       case "seed-radio":
         startRadio(target.dataset.id, null);
         break;
+      case "np-star":
+        toggleNowPlayingStar();
+        break;
+      case "np-add":
+        closeNowPlaying();
+        break;
       case "np-radio":
         if (current()) {
           startRadio(current().id, current());
@@ -1054,6 +1118,15 @@
       // Not JSON: keep the generic message.
     }
     setStatus(message);
+  });
+  // A heart pressed on a page row updates the same song in the queue and now playing view.
+  document.body.addEventListener("htmx:afterRequest", (event) => {
+    const config = event.detail && event.detail.requestConfig;
+    const sent = config && config.path === "/web/star" && event.detail.successful;
+    const values = sent ? config.parameters : null;
+    if (values && values.kind === "song") {
+      setStarred(values.id, values.on === "1");
+    }
   });
   document.body.addEventListener("htmx:sendError", () => setStatus(text("Error")));
 
