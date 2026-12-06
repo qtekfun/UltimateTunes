@@ -155,7 +155,7 @@ class SerializationTest {
             TunesJson.encodeToString(serializer, Instant.parse("2026-10-12T08:15:30Z"))
         )
         assertThrows(SerializationException::class.java) {
-            TunesJson.decodeFromString(serializer, "\"yesterday\"")
+            val _ = TunesJson.decodeFromString(serializer, "\"yesterday\"")
         }
     }
 
