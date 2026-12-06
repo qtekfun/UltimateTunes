@@ -13,4 +13,4 @@ No runtime dependency. Work from this directory with `uv sync --locked`, then `m
 
 - `src/ultimatetunes_ipod/hashab/`: the HashAB signature (T55), a port of dstaley/hashab.
 - `tests/`: synthetic data only. **No device identifier (serial, GUID) may appear in the repository.** Tests against real devices are local and opt-in (see `tests/test_hashab_real.py`).
-- `tools/`: scripts that regenerate generated data from the upstream sources.
+- `tools/`: scripts that regenerate generated data from the upstream sources, and `compare_sqlite_set.py`, which rebuilds the SQLite set of a real device from its CDB and prints the differences per table and column (local, prints device data).
