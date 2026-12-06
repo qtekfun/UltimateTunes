@@ -4,6 +4,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable, Coroutine
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -103,6 +104,23 @@ async def test_results_are_cached_per_normalised_query(h: Harness) -> None:
     h.clock.advance(24 * 3600)
     await h.catalog.search_songs("lanterns", 1)
     assert inner_calls(h, "search_songs") == 2
+
+
+async def test_a_video_in_a_listing_does_not_fill_the_track_cache(h: Harness) -> None:
+    song = (await h.catalog.search_songs("Lanterns", 1))[0]
+    video = replace(song, video_id="Vd0Clip0001", video_type="OMV", audio_video_id=None)
+    h.inner.tracks[video.video_id] = video
+    studio = replace(song, video_id="Vd0Clip0002", video_type="OMV", audio_video_id=song.video_id)
+    h.inner.tracks[studio.video_id] = studio
+    await h.catalog.search_songs("Lanterns", 20)
+    await h.catalog.radio(song.video_id, 20)
+    # The bare video stays out of `track:`, so `track()` asks the inner catalog (which swaps it for
+    # its audio track); a video that already knows its audio track, and a song, are cached.
+    assert h.cache.get(f"track:{video.video_id}") is None
+    assert h.cache.get(f"track:{studio.video_id}") is not None
+    assert h.cache.get(f"track:{song.video_id}") is not None
+    assert await h.catalog.track(video.video_id) == video
+    assert inner_calls(h, "track") == 1
 
 
 async def test_every_call_is_cached(h: Harness) -> None:
