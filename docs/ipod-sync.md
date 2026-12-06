@@ -71,3 +71,16 @@ web (/web, server)             helper on the user's machine (Linux first)       
 - **Firmware strictness is not fully known.** Only the signature is checked by our tools, and the device accepted what iOpenPod wrote. Other firmware versions are untested.
 - **Two models only.** Anything else is out of scope until a device is available.
 - **Provenance of the signature code** (open question 2).
+
+## Which tracks are ours (T63)
+
+The helper keeps no state on the computer: it recognises its own tracks on the device. A track it
+adds gets a database id whose top 16 bits are `0x5554` ("UT") and whose low 48 bits are a hash of
+the server track id and the SHA-256 of the derived copy, and a file named `F<nn>/U<xyz>.m4a`. A track
+is ours only when both marks hold, so the helper never touches a track iTunes or another tool put
+there. A new copy of a track has another id, so a changed track is removed and added again. The
+server stores only `SHA-256(serial number, fixed salt)` as the device key. Decisions taken while
+building it (2026-12-07): the helper is distributed from this repository as a Python package
+(`ipod/`, `pipx install` from a release); `sync` is a dry run unless `--apply` is given; covers are
+decoded by ffmpeg from the embedded picture of the derived copy; playlists, play counts and ratings
+come later (T64, T65).

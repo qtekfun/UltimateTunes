@@ -1,0 +1,438 @@
+# SPDX-FileCopyrightText: 2026 UltimateTunes contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The engine's dry run and guards on a synthetic volume, and the commands (fake server)."""
+
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from tests import safety_volume as sv
+from tests.test_cdb_writer import nano6
+from ultimatetunes_ipod import cli
+from ultimatetunes_ipod.errors import IpodError
+from ultimatetunes_ipod.itunes.artwork_writer import RawImage
+from ultimatetunes_ipod.sync import diff as differ
+from ultimatetunes_ipod.sync import engine
+from ultimatetunes_ipod.sync.server import Manifest, ManifestTrack
+
+NOW = datetime(2026, 12, 7, 1, 2, 3, tzinfo=UTC)
+
+
+def item(track_id: str, sha: str | None = "c" * 64) -> ManifestTrack:
+    return ManifestTrack(
+        track_id, "Song " + track_id, "Artist", "Album", "", "", 1, 1, 2020, 1000, 10, sha, 256
+    )
+
+
+class FakeRemote:
+    def __init__(self, *tracks: ManifestTrack, fail_report: bool = False) -> None:
+        self.tracks = tracks
+        self.reports: list[dict[str, object]] = []
+        self.registered: list[tuple[str, str, str]] = []
+        self.fail_report = fail_report
+
+    def register(self, name: str, model: str, device_key: str) -> str:
+        self.registered.append((name, model, device_key))
+        return "dev1"
+
+    def manifest(self, device_id: str) -> Manifest:
+        return Manifest(device_id, "etag", self.tracks)
+
+    def download(self, track_id: str, dest: Path, size: int, sha256: str) -> None:
+        raise AssertionError("a dry run downloads nothing")
+
+    def report(self, device_id: str, report: dict[str, object]) -> None:
+        if self.fail_report:
+            raise IpodError("down")
+        self.reports.append(report)
+
+
+def volume(tmp_path: Path) -> Path:
+    return sv.make_volume(tmp_path / "pod", cdb=sv.sealed(nano6()))
+
+
+def options(tmp_path: Path, *, apply: bool = False) -> engine.Options:
+    return engine.Options(
+        volume=tmp_path / "pod", state_dir=tmp_path / "state", now=lambda: NOW, apply=apply
+    )
+
+
+def test_a_dry_run_lists_the_plan_and_writes_nothing(tmp_path: Path) -> None:
+    volume(tmp_path)
+    before = sv.snapshot(tmp_path / "pod")
+    remote = FakeRemote(item("a"), item("b"), item("c", None))
+    outcome = engine.run(options(tmp_path), remote, lambda p: None)
+    assert outcome.status == "dry-run"
+    assert len(outcome.plan) == 2
+    assert outcome.skipped == 1
+    assert remote.registered[0][1] == "nano6"
+    assert len(remote.registered[0][2]) == 64
+    assert sv.snapshot(tmp_path / "pod") == before
+    assert not (tmp_path / "state").exists()
+
+
+def test_apply_with_nothing_to_do_is_ok_and_writes_nothing(tmp_path: Path) -> None:
+    volume(tmp_path)
+    before = sv.snapshot(tmp_path / "pod")
+    outcome = engine.run(options(tmp_path, apply=True), FakeRemote(), lambda p: None)
+    assert outcome.status == "ok"
+    assert outcome.plan == []
+    assert sv.snapshot(tmp_path / "pod") == before
+
+
+def test_removing_most_of_ours_needs_an_explicit_flag() -> None:
+    from tests.test_sync_identity import on_device  # noqa: PLC0415
+
+    gone = tuple(on_device(n, "x", n) for n in range(3))
+    result = differ.Diff((), gone, 1, 0)
+    with pytest.raises(engine.SyncError, match="allow-shrink"):
+        engine._guard(result, 4, allow=False)
+    engine._guard(result, 4, allow=True)
+    engine._guard(differ.Diff((), gone[:1], 1, 0), 1, allow=False)
+    engine._guard(result, 0, allow=False)
+
+
+def test_old_backups_are_pruned(tmp_path: Path) -> None:
+    for number in range(5):
+        folder = tmp_path / f"2026120{number}-000000" / "files"
+        folder.mkdir(parents=True)
+        (folder / "x").write_bytes(b"1")
+    engine._prune(tmp_path)
+    assert len(list(tmp_path.iterdir())) == engine.KEEP_BACKUPS
+
+
+def test_a_lost_report_is_noted_not_raised() -> None:
+    outcome = engine.Outcome("ok")
+    engine._report(FakeRemote(fail_report=True), "d", NOW, NOW, outcome)
+    assert "report was not delivered" in outcome.errors[0]
+    ok = FakeRemote()
+    engine._report(ok, "d", NOW, NOW, engine.Outcome("ok", added=1))
+    assert ok.reports[0]["status"] == "ok"
+    assert ok.reports[0]["added"] == 1
+
+
+def test_download_failures_are_collected_and_the_rest_continue(tmp_path: Path) -> None:
+    class Flaky(FakeRemote):
+        def download(self, track_id: str, dest: Path, size: int, sha256: str) -> None:
+            if track_id == "bad":
+                raise IpodError("mismatch")
+            dest.write_bytes(b"x")
+
+    outcome = engine.Outcome("ok")
+    done = engine._download(Flaky(), (item("bad"), item("good")), tmp_path, outcome)
+    assert list(done) == ["good"]
+    assert "download of" in outcome.errors[0]
+
+
+# --- commands ----------------------------------------------------------------------------
+
+
+class Out:
+    def __init__(self) -> None:
+        self.lines: list[str] = []
+
+    def __call__(self, text: str) -> None:
+        self.lines.append(text)
+
+    @property
+    def text(self) -> str:
+        return "\n".join(self.lines)
+
+
+def deps(out: Out, remote: FakeRemote | None = None, mounts: str = "") -> cli.Deps:
+    return cli.Deps(
+        out=out,
+        mounts=lambda: mounts,
+        now=lambda: NOW,
+        server=lambda url, key: remote or FakeRemote(),
+        cover=lambda p: None,
+    )
+
+
+def test_scan_reports_devices_and_the_empty_case(tmp_path: Path) -> None:
+    out = Out()
+    assert cli.main(["scan"], {}, deps(out)) == cli.OK
+    assert "no iPod" in out.text
+    pod = volume(tmp_path)
+    out = Out()
+    cli.main(["scan"], {}, deps(out, mounts=f"/dev/x {pod} vfat rw 0 0"))
+    assert "NANO_6" in out.text
+    broken = tmp_path / "b"
+    (broken / "iPod_Control").mkdir(parents=True)
+    out = Out()
+    cli.main(["scan"], {}, deps(out, mounts=f"/dev/x {broken} vfat rw 0 0"))
+    assert "not usable" in out.text
+
+
+def test_verify_a_healthy_and_a_refused_volume(tmp_path: Path) -> None:
+    pod = volume(tmp_path)
+    out = Out()
+    code = cli.main(["verify", str(pod)], {}, deps(out))
+    assert "tracks: 5" in out.text
+    assert code in (cli.OK, cli.FAILED)
+    out = Out()
+    assert cli.main(["verify", str(tmp_path / "none")], {}, deps(out)) == cli.FAILED
+    assert out.text.startswith("error:")
+
+
+def test_backup_then_restore_needs_yes(tmp_path: Path) -> None:
+    pod = volume(tmp_path)
+    dest = tmp_path / "bk"
+    out = Out()
+    assert cli.main(["backup", str(pod), "--dest", str(dest)], {}, deps(out)) == cli.OK
+    assert "backed up" in out.text
+    out = Out()
+    assert cli.main(["restore", str(pod), str(dest)], {}, deps(out)) == cli.USAGE
+    assert "--yes" in out.text
+    out = Out()
+    assert cli.main(["restore", str(pod), str(dest), "--yes"], {}, deps(out)) == cli.OK
+    assert "restored" in out.text
+    out = Out()
+    env = {"XDG_DATA_HOME": str(tmp_path / "data")}
+    assert cli.main(["backup", str(pod)], env, deps(out)) == cli.OK
+    assert (tmp_path / "data" / "ultimatetunes-ipod" / "backups").is_dir()
+
+
+def test_sync_needs_server_and_key_and_never_prints_the_key(tmp_path: Path) -> None:
+    pod = volume(tmp_path)
+    out = Out()
+    assert cli.main(["sync", str(pod)], {}, deps(out)) == cli.USAGE
+    keyfile = tmp_path / "key"
+    keyfile.write_text("topsecret\n", encoding="utf-8")
+    out = Out()
+    env = {"XDG_DATA_HOME": str(tmp_path / "data"), "UT_SERVER_URL": "https://t.example"}
+    code = cli.main(
+        ["sync", str(pod), "--key-file", str(keyfile)], env, deps(out, FakeRemote(item("a")))
+    )
+    assert code == cli.OK
+    assert "dry run" in out.text
+    assert "+ Artist - Song a" in out.text
+    assert "topsecret" not in out.text
+    out = Out()
+    env2 = {"UT_API_KEY": "k", "XDG_DATA_HOME": str(tmp_path / "data")}
+    assert cli.main(["sync", str(pod), "--server", "https://t.example"], env2, deps(out)) == cli.OK
+
+
+def test_state_dir_follows_xdg_then_home() -> None:
+    assert cli.state_dir({"XDG_DATA_HOME": "/x"}) == Path("/x/ultimatetunes-ipod")
+    assert cli.state_dir({}).name == "ultimatetunes-ipod"
+
+
+def test_removed_tracks_lose_their_files_but_nothing_outside_music(tmp_path: Path) -> None:
+    from tests.test_sync_identity import on_device  # noqa: PLC0415
+
+    music = tmp_path / "iPod_Control" / "Music" / "F07"
+    music.mkdir(parents=True)
+    mine = music / "UABC.m4a"
+    mine.write_bytes(b"x")
+    outside = tmp_path / "keep.txt"
+    outside.write_bytes(b"y")
+    gone = (
+        on_device(1, ":iPod_Control:Music:F07:UABC.m4a"),
+        on_device(2, ":iPod_Control:Music:F07:UMISSING.m4a"),
+        on_device(3, ":iPod_Control:Music:..:..:..:keep.txt"),
+        on_device(4, "nocolons"),
+    )
+    engine._delete_files(tmp_path, gone)
+    assert not mine.exists()
+    assert outside.exists()
+
+
+# --- a full apply on a synthetic volume --------------------------------------------------
+
+
+def full_volume(tmp_path: Path) -> Path:
+    import sqlite3  # noqa: PLC0415
+
+    from tests.test_sqlite_writer import make_template  # noqa: PLC0415
+    from ultimatetunes_ipod.itunes import artwork_writer as art  # noqa: PLC0415
+
+    pod = sv.make_volume(tmp_path / "pod", cdb=sv.sealed(nano6()))
+    control = pod / "iPod_Control"
+    library = control / "iTunes" / "iTunes Library.itlp"
+    for old in library.iterdir():
+        old.unlink()
+    make_template(library)
+    connection = sqlite3.connect(library / "Library.itdb")
+    connection.execute("UPDATE version_info SET major = 1, minor = 115")
+    connection.commit()
+    connection.close()
+    from ultimatetunes_ipod.itunes import sqlite_writer  # noqa: PLC0415
+
+    sqlite_writer.write_locations_book(library, sv.GUID, sv.RANDOM)
+    store = art.ArtworkStore.empty(art.NANO6, bytes(range(24)))
+    files = store.serialise()
+    for name, content in files.files.items():
+        (control / "Artwork" / name).write_bytes(content)
+    return pod
+
+
+class Copies(FakeRemote):
+    def __init__(self, *tracks: ManifestTrack, bad: str = "") -> None:
+        super().__init__(*tracks)
+        self.bad = bad
+
+    def download(self, track_id: str, dest: Path, size: int, sha256: str) -> None:
+        if track_id == self.bad:
+            raise IpodError("does not match")
+        dest.write_bytes(b"m4a-" + track_id.encode())
+
+
+def picture(path: Path) -> RawImage | None:
+    from tests.test_artwork_writer import gradient  # noqa: PLC0415
+
+    return gradient(600, 600) if path.name.startswith("000000") else None
+
+
+def test_a_full_sync_adds_then_removes_and_the_device_stays_valid(tmp_path: Path) -> None:
+    from ultimatetunes_ipod.itunes import container, entries  # noqa: PLC0415
+    from ultimatetunes_ipod.safety.identify import identify  # noqa: PLC0415
+
+    pod = full_volume(tmp_path)
+    remote = Copies(item("a"), item("b"), item("c"))
+    outcome = engine.run(options(tmp_path, apply=True), remote, picture)
+    assert outcome.status == "ok"
+    assert (outcome.added, outcome.removed) == (3, 0)
+    tree = container.body((pod / "iPod_Control/iTunes/iTunesCDB").read_bytes())
+    assert len(entries.read_tracks(tree)) == 5 + 3
+    assert identify(pod).signature.value == "valid"
+    assert len(list((pod / "iPod_Control/Music").glob("F*/U*.m4a"))) == 3
+    assert remote.reports[-1]["status"] == "ok"
+    assert not list((tmp_path / "state" / "work").iterdir())
+
+    # the same manifest again changes nothing; an empty one removes ours and their files
+    again = engine.run(
+        options(tmp_path, apply=True), Copies(item("a"), item("b"), item("c")), picture
+    )
+    assert again.status == "ok"
+    assert again.kept == 3
+    assert again.plan == []
+    shrink = engine.Options(
+        volume=pod, state_dir=tmp_path / "state", now=lambda: NOW, apply=True, allow_shrink=True
+    )
+    gone = engine.run(shrink, Copies(), picture)
+    assert gone.removed == 3
+    assert not list((pod / "iPod_Control/Music").glob("F*/U*.m4a"))
+    tree = container.body((pod / "iPod_Control/iTunes/iTunesCDB").read_bytes())
+    assert len(entries.read_tracks(tree)) == 5
+
+
+def test_one_failed_download_is_partial_and_the_rest_is_written(tmp_path: Path) -> None:
+    pod = full_volume(tmp_path)
+    remote = Copies(item("a"), item("b"), bad="a")
+    outcome = engine.run(options(tmp_path, apply=True), remote, lambda p: None)
+    assert outcome.status == "partial"
+    assert outcome.added == 1
+    assert len(list((pod / "iPod_Control/Music").glob("F*/U*.m4a"))) == 1
+
+
+def test_a_failed_verification_restores_the_device(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pod = full_volume(tmp_path)
+    before = sv.snapshot(pod)
+
+    def refuse(opts: engine.Options, expected: set[int]) -> None:
+        raise engine.SyncError("no")
+
+    monkeypatch.setattr(engine, "_verify", refuse)
+    remote = Copies(item("a"))
+    outcome = engine.run(options(tmp_path, apply=True), remote, lambda p: None)
+    assert outcome.status == "failed"
+    assert "SyncError" in outcome.errors[0]
+    assert sv.snapshot(pod) == before
+    assert remote.reports[-1]["status"] == "failed"
+
+
+def test_verification_refuses_a_library_that_lacks_the_new_tracks(tmp_path: Path) -> None:
+    pod = full_volume(tmp_path)
+    with pytest.raises(engine.SyncError, match="does not hold"):
+        engine._verify(options(tmp_path), {12345})
+    sound = pod / "iPod_Control/iTunes/iTunes Library.itlp/Library.itdb"
+    sound.write_bytes(b"damaged")
+    with pytest.raises(IpodError):
+        engine._verify(options(tmp_path), set())
+
+
+def test_a_device_without_artwork_database_is_refused_and_restored(tmp_path: Path) -> None:
+    pod = full_volume(tmp_path)
+    (pod / "iPod_Control/Artwork/ArtworkDB").unlink()
+    before = sv.snapshot(pod)
+    outcome = engine.run(options(tmp_path, apply=True), Copies(item("a")), lambda p: None)
+    assert outcome.status == "failed"
+    assert "ArtworkDB" in outcome.errors[0]
+    assert sv.snapshot(pod) == before
+
+
+def test_verification_checks_the_signature_and_the_sqlite_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    from ultimatetunes_ipod.itunes.container import SignatureStatus  # noqa: PLC0415
+
+    full_volume(tmp_path)
+    name = "ultimatetunes_ipod.sync.engine."
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            name + "identify", lambda v: SimpleNamespace(signature=SignatureStatus.INVALID)
+        )
+        with pytest.raises(engine.SyncError, match="signature"):
+            engine._verify(options(tmp_path), set())
+    fake = SimpleNamespace(
+        SET_DIR="iTunes Library.itlp", inspect_set=lambda f: SimpleNamespace(healthy=False)
+    )
+    monkeypatch.setattr(name + "sqlite_set", fake)
+    with pytest.raises(engine.SyncError, match="SQLite"):
+        engine._verify(options(tmp_path), set())
+
+
+def test_sync_prints_errors_and_no_dry_run_note_when_applied(tmp_path: Path) -> None:
+    pod = full_volume(tmp_path)
+    out = Out()
+    env = {"XDG_DATA_HOME": str(tmp_path / "data"), "UT_API_KEY": "k", "UT_SERVER_URL": "https://t"}
+    remote = Copies(item("a"), item("b"), bad="a")
+    code = cli.main(["sync", str(pod), "--apply"], env, deps(out, remote))
+    assert code == cli.OK
+    assert "partial" in out.text
+    assert "error: download of" in out.text
+    assert "dry run" not in out.text
+
+
+def test_the_default_output_goes_to_stdout(capsys: pytest.CaptureFixture[str]) -> None:
+    cli._write("hello")
+    assert capsys.readouterr().out == "hello\n"
+
+
+def test_python_dash_m_runs_the_command(monkeypatch: pytest.MonkeyPatch) -> None:
+    import runpy  # noqa: PLC0415
+    import sys  # noqa: PLC0415
+
+    monkeypatch.setattr(sys, "argv", ["ultimatetunes-ipod", "verify", "/nonexistent-volume"])
+    with pytest.raises(SystemExit) as stop:
+        runpy.run_module("ultimatetunes_ipod", run_name="__main__")
+    assert stop.value.code == 1
+
+
+def test_the_real_opener_goes_to_urllib(monkeypatch: pytest.MonkeyPatch) -> None:
+    import urllib.request  # noqa: PLC0415
+
+    from ultimatetunes_ipod.sync import server  # noqa: PLC0415
+
+    seen: list[float] = []
+
+    def fake(request: urllib.request.Request, timeout: float) -> object:
+        seen.append(timeout)
+        return "answer"
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake)
+    request = urllib.request.Request("https://t.example/x")
+    assert str(server._open(request, 5.0)) == "answer"
+    assert seen == [5.0]
+
+
+def test_extras_of_a_tree_without_tracks_is_empty() -> None:
+    from ultimatetunes_ipod.itunes import entries  # noqa: PLC0415
+
+    assert entries.read_extras(b"") == {}

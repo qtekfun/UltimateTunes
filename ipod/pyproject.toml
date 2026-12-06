@@ -10,6 +10,9 @@ requires-python = ">=3.13,<3.14"
 # No runtime dependency on purpose (docs/ipod-sync.md, principle 5).
 dependencies = []
 
+[project.scripts]
+ultimatetunes-ipod = "ultimatetunes_ipod.cli:entry"
+
 [dependency-groups]
 dev = [
   "bandit>=1.8",
