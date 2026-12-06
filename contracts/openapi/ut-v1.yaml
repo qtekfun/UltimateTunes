@@ -40,6 +40,7 @@ tags:
 - name: discovery
 - name: imports
 - name: podcasts
+- name: ipod
 paths:
   /ut/v1/server:
     get:
@@ -2050,6 +2051,342 @@ paths:
           $ref: '#/components/responses/Internal'
         '501':
           $ref: '#/components/responses/NotImplemented'
+  /ut/v1/ipod/devices:
+    get:
+      operationId: listIpodDevices
+      tags:
+      - ipod
+      summary: The caller's iPods
+      description: Devices registered by the caller, oldest first. A device is only a name, a model and what to keep on it;
+        the server never learns its serial number (see `deviceKey`).
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - devices
+                properties:
+                  devices:
+                    type: array
+                    maxItems: 20
+                    items:
+                      $ref: '#/components/schemas/IpodDevice'
+              example:
+                devices:
+                - id: 0199d6a2-4c1e-7b3a-9f10-2a6c8e017001
+                  name: Ana's nano
+                  model: nano7
+                  sources:
+                  - kind: starred
+                    id: starred
+                  - kind: playlist
+                    id: 0199d6a2-4c1e-7b3a-9f10-2a6c8e013001
+                  maxBytes: 4000000000
+                  lastSync:
+                    at: '2026-12-06T18:30:00.000Z'
+                    status: ok
+                    added: 12
+                    removed: 3
+                  createdAt: '2026-12-01T09:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+    post:
+      operationId: registerIpodDevice
+      tags:
+      - ipod
+      summary: Register an iPod
+      description: 'Idempotent on `deviceKey`: registering the same device again returns it (200) and changes nothing.
+        `deviceKey` is made by the helper on the user''s machine as a hex SHA-256 of the device serial number and a
+        random salt the helper keeps; the serial number itself never reaches the server. At most 20 devices per user.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IpodDeviceRegistration'
+            example:
+              name: Ana's nano
+              model: nano7
+              deviceKey: a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
+      responses:
+        '200':
+          description: Already registered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IpodDevice'
+              example:
+                id: 0199d6a2-4c1e-7b3a-9f10-2a6c8e017001
+                name: Ana's nano
+                model: nano7
+                sources: []
+                maxBytes: null
+                lastSync: null
+                createdAt: '2026-12-01T09:00:00.000Z'
+        '201':
+          description: Registered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IpodDevice'
+              example:
+                id: 0199d6a2-4c1e-7b3a-9f10-2a6c8e017001
+                name: Ana's nano
+                model: nano7
+                sources: []
+                maxBytes: null
+                lastSync: null
+                createdAt: '2026-12-01T09:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /ut/v1/ipod/devices/{deviceId}:
+    put:
+      operationId: updateIpodDevice
+      tags:
+      - ipod
+      summary: Rename an iPod or change what goes on it
+      description: Replaces `name`, `sources` and `maxBytes` (all three are sent). `maxBytes` caps the size of the
+        derived files in the manifest; null means no cap. The manifest keeps sources in order and stops adding
+        tracks at the cap.
+      parameters:
+      - $ref: '#/components/parameters/IpodDeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IpodDeviceSettings'
+            example:
+              name: Ana's nano
+              sources:
+              - kind: starred
+                id: starred
+              maxBytes: 4000000000
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IpodDevice'
+              example:
+                id: 0199d6a2-4c1e-7b3a-9f10-2a6c8e017001
+                name: Ana's nano
+                model: nano7
+                sources:
+                - kind: starred
+                  id: starred
+                maxBytes: 4000000000
+                lastSync: null
+                createdAt: '2026-12-01T09:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+    delete:
+      operationId: deleteIpodDevice
+      tags:
+      - ipod
+      summary: Forget an iPod
+      description: Removes the registration and its sync history. Nothing is touched on the device.
+      parameters:
+      - $ref: '#/components/parameters/IpodDeviceId'
+      responses:
+        '204':
+          description: Gone (also when it was not there).
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /ut/v1/ipod/devices/{deviceId}/manifest:
+    get:
+      operationId: getIpodManifest
+      tags:
+      - ipod
+      summary: What the iPod should hold
+      description: 'The tracks the device''s sources resolve to now, in the order the helper should add them, each
+        with the tags to write and its derived file (AAC in an M4A container, see `derived`). Asking for a track
+        here starts making its derived copy if there is none; the helper polls until every `derived.state` is
+        `ready` or `failed`. Send the last `etag` as `If-None-Match` to get 304 when nothing changed.'
+      parameters:
+      - $ref: '#/components/parameters/IpodDeviceId'
+      - name: If-None-Match
+        in: header
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+      responses:
+        '200':
+          description: OK.
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IpodManifest'
+              example:
+                deviceId: 0199d6a2-4c1e-7b3a-9f10-2a6c8e017001
+                generatedAt: '2026-12-06T18:00:00.000Z'
+                etag: '"m-3f9a1c"'
+                totalBytes: 9112345
+                tracks:
+                - id: 0199d6a2-4c1e-7b3a-9f10-2a6c8e011001
+                  title: Harbour Lights
+                  artist: The Tide Tables
+                  album: Slack Water
+                  albumArtist: The Tide Tables
+                  genre: Pop
+                  trackNumber: 3
+                  discNumber: 1
+                  year: 2024
+                  durationMs: 214000
+                  coverArt: al-0199d6a2-4c1e-7b3a-9f10-2a6c8e012001
+                  derived:
+                    state: ready
+                    format: m4a-aac
+                    bitrateKbps: 256
+                    sizeBytes: 9112345
+                    sha256: 5b1d0c7a2e9f4a63b8d1e0f2a4c6e8091b3d5f7a9c1e3052647a8b9c0d1e2f30
+        '304':
+          description: Unchanged since the given `etag`.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /ut/v1/ipod/devices/{deviceId}/reports:
+    post:
+      operationId: reportIpodSync
+      tags:
+      - ipod
+      summary: Report the result of a sync
+      description: The helper reports after each run, also when it failed or was cancelled. The report becomes the
+        device's `lastSync`. Play counts read from the device are reported here too and merged with the same rules
+        as the apps' (PLAN T65), so replaying a report is harmless.
+      parameters:
+      - $ref: '#/components/parameters/IpodDeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IpodSyncReport'
+            example:
+              startedAt: '2026-12-06T18:20:00.000Z'
+              finishedAt: '2026-12-06T18:30:00.000Z'
+              status: ok
+              added: 12
+              removed: 3
+              errors: []
+              plays:
+              - trackId: 0199d6a2-4c1e-7b3a-9f10-2a6c8e011001
+                count: 2
+                lastPlayedAt: '2026-12-05T20:00:00.000Z'
+      responses:
+        '204':
+          description: Stored.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /ut/v1/ipod/tracks/{trackId}/derived:
+    get:
+      operationId: downloadIpodDerived
+      tags:
+      - ipod
+      summary: The derived file of a track
+      description: 'The AAC copy made for iPods (`audio/mp4`), with tags and a square cover embedded. Supports `Range`
+        and `Content-Length`. 404 `not_found` until the copy is `ready` (ask for the manifest first); the file
+        never changes once ready: a changed source gets a new copy and a new `sha256`.'
+      parameters:
+      - name: trackId
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 80
+        example: 0199d6a2-4c1e-7b3a-9f10-2a6c8e011001
+      responses:
+        '200':
+          description: The file.
+          content:
+            audio/mp4:
+              schema:
+                type: string
+                format: binary
+        '206':
+          description: Part of the file, for a `Range` request.
+          content:
+            audio/mp4:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
 components:
   securitySchemes:
     ApiKeyHeader:
@@ -2062,6 +2399,15 @@ components:
       in: query
       name: apiKey
       description: Same key as a query parameter. Equivalent to the header.
+  parameters:
+    IpodDeviceId:
+      name: deviceId
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 80
+      example: 0199d6a2-4c1e-7b3a-9f10-2a6c8e017001
   responses:
     BadRequest:
       description: Invalid input (`missing_parameter`, `invalid_parameter`, `invalid_id`, `unsupported_url`, `conflicting_auth`).
@@ -3404,3 +3750,280 @@ components:
           type: string
           format: date-time
           description: Send as `since` on the next sync (from the first page).
+    IpodSource:
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - id
+      properties:
+        kind:
+          type: string
+          enum:
+          - playlist
+          - album
+          - starred
+          description: '`starred` means the caller''s favourite tracks and takes the fixed id `starred`.'
+        id:
+          type: string
+          maxLength: 80
+    IpodDeviceSettings:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - sources
+      - maxBytes
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        sources:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/IpodSource'
+        maxBytes:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+    IpodDeviceRegistration:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - model
+      - deviceKey
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        model:
+          type: string
+          enum:
+          - nano6
+          - nano7
+        deviceKey:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: 'Hex SHA-256 of the device serial number and a salt only the helper knows. It is an opaque
+            identity, so the server cannot recover the serial number from it and never returns it.'
+    IpodLastSync:
+      type: object
+      additionalProperties: false
+      required:
+      - at
+      - status
+      - added
+      - removed
+      properties:
+        at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - ok
+          - partial
+          - failed
+          - cancelled
+        added:
+          type: integer
+          minimum: 0
+        removed:
+          type: integer
+          minimum: 0
+    IpodDevice:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - model
+      - sources
+      - maxBytes
+      - lastSync
+      - createdAt
+      properties:
+        id:
+          type: string
+          maxLength: 80
+        name:
+          type: string
+          maxLength: 80
+        model:
+          type: string
+          enum:
+          - nano6
+          - nano7
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/IpodSource'
+        maxBytes:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        lastSync:
+          oneOf:
+          - $ref: '#/components/schemas/IpodLastSync'
+          - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+    IpodDerived:
+      type: object
+      additionalProperties: false
+      required:
+      - state
+      properties:
+        state:
+          type: string
+          enum:
+          - pending
+          - ready
+          - failed
+        format:
+          type: string
+          enum:
+          - m4a-aac
+        bitrateKbps:
+          type: integer
+          minimum: 1
+        sizeBytes:
+          type: integer
+          minimum: 0
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: Present when `ready`. The helper checks it after the download.
+    IpodManifestTrack:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - artist
+      - album
+      - durationMs
+      - derived
+      properties:
+        id:
+          type: string
+          maxLength: 80
+        title:
+          type: string
+        artist:
+          type: string
+        album:
+          type: string
+        albumArtist:
+          type: string
+        genre:
+          type: string
+        trackNumber:
+          type: integer
+          minimum: 0
+        discNumber:
+          type: integer
+          minimum: 0
+        year:
+          type: integer
+          minimum: 0
+        durationMs:
+          type: integer
+          minimum: 0
+        coverArt:
+          type: string
+          description: Cover art id for `getCoverArt`. The derived file embeds the cover too.
+        derived:
+          $ref: '#/components/schemas/IpodDerived'
+    IpodManifest:
+      type: object
+      additionalProperties: false
+      required:
+      - deviceId
+      - generatedAt
+      - etag
+      - totalBytes
+      - tracks
+      properties:
+        deviceId:
+          type: string
+          maxLength: 80
+        generatedAt:
+          type: string
+          format: date-time
+        etag:
+          type: string
+          maxLength: 100
+        totalBytes:
+          type: integer
+          minimum: 0
+          description: Sum of `sizeBytes` of the tracks that are `ready`.
+        tracks:
+          type: array
+          items:
+            $ref: '#/components/schemas/IpodManifestTrack'
+    IpodPlay:
+      type: object
+      additionalProperties: false
+      required:
+      - trackId
+      - count
+      properties:
+        trackId:
+          type: string
+          maxLength: 80
+        count:
+          type: integer
+          minimum: 1
+        lastPlayedAt:
+          type: string
+          format: date-time
+    IpodSyncReport:
+      type: object
+      additionalProperties: false
+      required:
+      - startedAt
+      - finishedAt
+      - status
+      - added
+      - removed
+      - errors
+      properties:
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - ok
+          - partial
+          - failed
+          - cancelled
+        added:
+          type: integer
+          minimum: 0
+        removed:
+          type: integer
+          minimum: 0
+        errors:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            maxLength: 300
+            description: A short message. Never a path, a serial number or a URL with a key.
+        plays:
+          type: array
+          maxItems: 5000
+          items:
+            $ref: '#/components/schemas/IpodPlay'

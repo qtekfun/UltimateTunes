@@ -1,0 +1,14 @@
+{
+    "id": "0199d6a2-4c1e-7b3a-9f10-2a6c8e017001",
+    "name": "Ana's nano",
+    "model": "nano7",
+    "sources": [
+        {
+            "kind": "starred",
+            "id": "starred"
+        }
+    ],
+    "maxBytes": 4000000000,
+    "lastSync": null,
+    "createdAt": "2026-12-01T09:00:00.000Z"
+}

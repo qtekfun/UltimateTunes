@@ -1,0 +1,10 @@
+{
+    "name": "Ana's nano",
+    "sources": [
+        {
+            "kind": "starred",
+            "id": "starred"
+        }
+    ],
+    "maxBytes": 4000000000
+}

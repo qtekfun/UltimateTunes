@@ -1,0 +1,28 @@
+{
+    "deviceId": "0199d6a2-4c1e-7b3a-9f10-2a6c8e017001",
+    "generatedAt": "2026-12-06T18:00:00.000Z",
+    "etag": "\"m-3f9a1c\"",
+    "totalBytes": 9112345,
+    "tracks": [
+        {
+            "id": "0199d6a2-4c1e-7b3a-9f10-2a6c8e011001",
+            "title": "Harbour Lights",
+            "artist": "The Tide Tables",
+            "album": "Slack Water",
+            "albumArtist": "The Tide Tables",
+            "genre": "Pop",
+            "trackNumber": 3,
+            "discNumber": 1,
+            "year": 2024,
+            "durationMs": 214000,
+            "coverArt": "al-0199d6a2-4c1e-7b3a-9f10-2a6c8e012001",
+            "derived": {
+                "state": "ready",
+                "format": "m4a-aac",
+                "bitrateKbps": 256,
+                "sizeBytes": 9112345,
+                "sha256": "5b1d0c7a2e9f4a63b8d1e0f2a4c6e8091b3d5f7a9c1e3052647a8b9c0d1e2f30"
+            }
+        }
+    ]
+}
