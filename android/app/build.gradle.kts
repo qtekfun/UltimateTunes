@@ -155,6 +155,16 @@ tasks.named("check") {
     dependsOn("koverVerify", "koverVerifyCritical")
 }
 
+// Hilt 2.61 ships kotlin-metadata-jvm 2.4, which cannot read the Kotlin 2.5 metadata of our classes.
+// Same Kotlin artifact (Apache-2.0), only a newer version, in every configuration (processors included).
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin" && requested.name == "kotlin-metadata-jvm") {
+            useVersion(libs.versions.kotlin.get())
+        }
+    }
+}
+
 dependencies {
     implementation(project(":core:api"))
     implementation(project(":core:library"))
