@@ -102,12 +102,20 @@ def test_old_backups_are_pruned(tmp_path: Path) -> None:
     assert len(list(tmp_path.iterdir())) == engine.KEEP_BACKUPS
 
 
+def options_for_report() -> engine.Options:
+    return engine.Options(volume=Path("x"), state_dir=Path("y"), now=lambda: NOW)
+
+
 def test_a_lost_report_is_noted_not_raised() -> None:
     outcome = engine.Outcome("ok")
-    engine._report(FakeRemote(fail_report=True), "d", NOW, NOW, outcome)
+    engine._report(
+        engine._Session(options_for_report(), FakeRemote(fail_report=True), "d", NOW), outcome
+    )
     assert "report was not delivered" in outcome.errors[0]
     ok = FakeRemote()
-    engine._report(ok, "d", NOW, NOW, engine.Outcome("ok", added=1))
+    engine._report(
+        engine._Session(options_for_report(), ok, "d", NOW), engine.Outcome("ok", added=1)
+    )
     assert ok.reports[0]["status"] == "ok"
     assert ok.reports[0]["added"] == 1
 
@@ -436,3 +444,62 @@ def test_extras_of_a_tree_without_tracks_is_empty() -> None:
     from ultimatetunes_ipod.itunes import entries  # noqa: PLC0415
 
     assert entries.read_extras(b"") == {}
+
+
+# --- play counts ---------------------------------------------------------------------------
+
+
+def write_counts(pod: Path, rows: list[tuple[int, int]]) -> None:
+    import struct  # noqa: PLC0415
+
+    head = b"mhdp" + struct.pack("<III", 0x60, 28, len(rows)) + bytes(0x60 - 16)
+    body = b"".join(struct.pack("<II", c, t) + bytes(20) for c, t in rows)
+    (pod / "iPod_Control/iTunes/Play Counts").write_bytes(head + body)
+
+
+def test_plays_are_reported_once_and_the_file_is_consumed(tmp_path: Path) -> None:
+    pod = full_volume(tmp_path)
+    songs = (item("a"), item("b"))
+    engine.run(options(tmp_path, apply=True), Copies(*songs), lambda p: None)
+    # five foreign tracks, then ours in the order they were added
+    write_counts(pod, [(9, 1)] * 5 + [(2, 3_900_000_000), (0, 0)])
+    dry = engine.run(options(tmp_path), Copies(*songs), lambda p: None)
+    assert dry.plays == 1
+    assert (pod / "iPod_Control/iTunes/Play Counts").exists()
+
+    remote = Copies(*songs)
+    done = engine.run(options(tmp_path, apply=True), remote, lambda p: None)
+    assert done.status == "ok"
+    assert done.plays == 1
+    sent = remote.reports[-1]["plays"]
+    assert sent == [{"trackId": "a", "count": 2, "lastPlayedAt": "2027-08-01T21:20:00Z"}]
+    assert not (pod / "iPod_Control/iTunes/Play Counts").exists()
+    assert (pod / "iPod_Control/iTunes/Play Counts.bak").exists()
+    assert not (tmp_path / "state" / "pending-plays.json").exists()
+
+
+def test_undelivered_plays_wait_for_the_next_sync(tmp_path: Path) -> None:
+    pod = full_volume(tmp_path)
+    songs = (item("a"),)
+    engine.run(options(tmp_path, apply=True), Copies(*songs), lambda p: None)
+    write_counts(pod, [(1, 1)] * 5 + [(4, 0)])
+    down = Copies(*songs)
+    down.fail_report = True
+    first = engine.run(options(tmp_path, apply=True), down, lambda p: None)
+    assert "not delivered" in first.errors[0]
+    assert (tmp_path / "state" / "pending-plays.json").exists()
+
+    up = Copies(*songs)
+    engine.run(options(tmp_path, apply=True), up, lambda p: None)
+    assert up.reports[-1]["plays"] == [{"trackId": "a", "count": 4}]
+    assert not (tmp_path / "state" / "pending-plays.json").exists()
+
+
+def test_plays_ride_along_with_a_library_change(tmp_path: Path) -> None:
+    pod = full_volume(tmp_path)
+    engine.run(options(tmp_path, apply=True), Copies(item("a")), lambda p: None)
+    write_counts(pod, [(1, 1)] * 5 + [(3, 0)])
+    remote = Copies(item("a"), item("b"))
+    outcome = engine.run(options(tmp_path, apply=True), remote, lambda p: None)
+    assert outcome.added == 1
+    assert remote.reports[-1]["plays"] == [{"trackId": "a", "count": 3}]
