@@ -114,6 +114,9 @@ def test_exclusion_pragmas_outside_critical_files_are_not_this_gates_business(
         "src/ultimatetunes/paths/sanitizer.py",
         "src/ultimatetunes/jobs/state.py",
         "src/ultimatetunes/streaming/state_machine.py",
+        "src/ultimatetunes/ipod/derived_core/layout.py",
+        "src/ultimatetunes/ipod/derived_core/state.py",
+        "src/ultimatetunes/ipod/derived_core/eviction.py",
     ],
 )
 def test_every_critical_area_has_a_pattern(name: str) -> None:

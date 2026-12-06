@@ -29,6 +29,9 @@ CRITICAL = {
     "job state machine": f"{PACKAGE}/jobs/state*",
     "streaming-while-downloading state machine": f"{PACKAGE}/streaming/state*",
     "podcast expiry rules": f"{PACKAGE}/podcasts/expiry*",
+    "iPod derived copy: path layout": f"{PACKAGE}/ipod/derived_core/layout*",
+    "iPod derived copy: state machine": f"{PACKAGE}/ipod/derived_core/state*",
+    "iPod derived copy: eviction": f"{PACKAGE}/ipod/derived_core/eviction*",
 }
 
 _CONDITIONS = re.compile(r"\((\d+)/(\d+)\)")
