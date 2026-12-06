@@ -84,3 +84,12 @@ building it (2026-12-07): the helper is distributed from this repository as a Py
 (`ipod/`, `pipx install` from a release); `sync` is a dry run unless `--apply` is given; covers are
 decoded by ffmpeg from the embedded picture of the derived copy; playlists, play counts and ratings
 come later (T64, T65).
+
+## Play counts (T65)
+
+The device keeps what was played since the last sync in `iPod_Control/iTunes/Play Counts`, one
+entry per track in the order of the library it had. The helper reads it before writing (the order
+changes once tracks are added or removed), reports the plays of its own tracks in the sync report,
+then renames the file to `Play Counts.bak`. Plays that could not be delivered are kept in the state
+folder and sent with the next report. A file whose size does not match the library is ignored.
+Ratings are not reported: the contract only has a count and a time.

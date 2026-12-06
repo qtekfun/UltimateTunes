@@ -147,7 +147,7 @@ def _sync(args: argparse.Namespace, env: Mapping[str, str], deps: Deps) -> int:
         deps.out(line)
     deps.out(
         f"{outcome.status}: +{outcome.added} -{outcome.removed} kept {outcome.kept}"
-        f", waiting for a copy {outcome.skipped}"
+        f", waiting for a copy {outcome.skipped}, tracks played {outcome.plays}"
     )
     for error in outcome.errors:
         deps.out(f"error: {error}")
