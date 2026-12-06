@@ -319,6 +319,11 @@ class GuardedCatalog:
     def _store(self, key: str, value: str, ttl: float, tracks: Iterable[CatalogTrack]) -> None:
         self._cache.set(key, value, ttl)
         for item in tracks:
+            if item.video_type in ("OMV", "UGC") and item.audio_video_id is None:
+                # Only `track()` swaps a video for its audio track. Caching the bare video here
+                # would answer every later `track()` with it for TTL_TRACK, and it is the one
+                # that would be downloaded (a live version or a clip, not the studio song).
+                continue
             self._cache.set(f"track:{item.video_id}", codec.encode(item), TTL_TRACK)
 
     async def _charge_caller(self) -> None:
