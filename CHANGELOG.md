@@ -9,6 +9,19 @@ All notable changes to UltimateTunes (server and app share one version). Written
 
 ## [Unreleased]
 
+## [1.0.0-rc.23] - 2026-12-06
+
+Release candidate of 1.0: a fix for songs that played as their music video, and favourites in the now playing view.
+
+### Added
+- Web: favourite a song and add it to a playlist from the now playing view.
+
+### Fixed
+- Server: a music video found in a search, album, artist or radio list is no longer remembered as a track, so the studio version is played and downloaded instead of the live or clip video. Servers that already cached such videos need the cached track entries of video-only items cleared once.
+
+### Changed
+- Server: filelock updated to 4.3.3 (security advisories).
+
 ## [1.0.0-rc.22] - 2026-11-28
 
 Release candidate of 1.0: the app shows podcasts. Episodes cannot be played from the app yet.
