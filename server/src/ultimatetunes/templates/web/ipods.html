@@ -1,0 +1,47 @@
+{# SPDX-FileCopyrightText: 2026 UltimateTunes contributors #}
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{% extends layout %}
+{% from "_macros.html" import empty with context %}
+{% block title %}{{ _("iPods") }}{% endblock %}
+{% block content %}
+<h1 class="large" tabindex="-1">{{ _("iPods") }}</h1>
+{% if notice %}<p class="notice" role="status">{{ _(notice) }}</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<p class="muted hint">{{ _("An iPod appears here the first time you sync it with the helper program on your computer. Choose what it carries; the helper copies it the next time you sync.") }}</p>
+{% if devices %}
+<div class="cards">
+{% for d in devices %}
+  {% set sel = d.sources | map(attribute="id") | list %}
+  <section class="card" aria-labelledby="h-{{ d.id|path_id }}">
+    <h2 id="h-{{ d.id|path_id }}">{{ d.name }} <span class="muted">· {{ "iPod nano 6" if d.model == "nano6" else "iPod nano 7" }}</span></h2>
+    <p class="muted">
+      {% if d.lastSync %}{{ _("Last sync: %(status)s, %(added)s added, %(removed)s removed", status=_(d.lastSync.status), added=d.lastSync.added, removed=d.lastSync.removed) }} · {{ d.lastSync.at }}
+      {% else %}{{ _("Never synced.") }}{% endif %}
+    </p>
+    <form method="post" hx-push-url="false" action="/web/ipods/{{ d.id|path_id }}/settings" class="stack">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>{{ _("Name") }}<input name="name" required maxlength="80" value="{{ d.name }}"></label>
+      <label>{{ _("Size limit (GB, empty for none)") }}<input name="max_gb" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="{{ (d.maxBytes // gib) if d.maxBytes else "" }}"></label>
+      <fieldset>
+        <legend>{{ _("Carries") }}</legend>
+        <label class="choice"><input type="checkbox" name="starred" value="1"{% if "starred" in sel %} checked{% endif %}> {{ _("Favourites") }}</label>
+        {% for p in playlists %}
+        <label class="choice"><input type="checkbox" name="playlist" value="{{ p.id }}"{% if p.id in sel %} checked{% endif %}> {{ p.name }}</label>
+        {% endfor %}
+        {% for s in d.sources if s.kind == "album" %}
+        <label class="choice"><input type="checkbox" name="album" value="{{ s.id }}" checked> {{ album_names.get(s.id) or _("Album") }}</label>
+        {% endfor %}
+      </fieldset>
+      <button class="primary" type="submit">{{ _("Save") }}</button>
+    </form>
+    <form method="post" hx-push-url="false" action="/web/ipods/{{ d.id|path_id }}/delete" class="inline-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="secondary" type="submit">{{ _("Remove this iPod") }}</button>
+    </form>
+  </section>
+{% endfor %}
+</div>
+{% else %}
+{{ empty(_("No iPods yet.")) }}
+{% endif %}
+{% endblock %}

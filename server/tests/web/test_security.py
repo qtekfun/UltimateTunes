@@ -34,6 +34,7 @@ PAGES = [
     "/web/settings",
     "/web/imports",
     f"/web/imports/{UNKNOWN}",
+    "/web/ipods",
 ]
 CALLS = [
     "/web/api/radio/yt:Fk2Lp9QwXa1",
@@ -59,6 +60,8 @@ POSTS = [
     f"/web/settings/keys/{UNKNOWN}/revoke",
     "/web/imports/url",
     "/web/imports/file",
+    f"/web/ipods/{UNKNOWN}/settings",
+    f"/web/ipods/{UNKNOWN}/delete",
 ]
 
 

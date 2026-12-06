@@ -45,6 +45,7 @@ from ultimatetunes.core.storage import (
     StagingStore,
 )
 from ultimatetunes.errors import LeaseLost, NotFound, TunesError, WorkerErrorCode
+from ultimatetunes.ipod.settings import IpodSettings
 from ultimatetunes.settings import Settings
 from ultimatetunes.worker.archiver import Archiver, ArchiveRequest, default_archiver
 from ultimatetunes.worker.client import (
@@ -53,6 +54,11 @@ from ultimatetunes.worker.client import (
     HttpWorkerApi,
     NoJob,
     WorkerApi,
+)
+from ultimatetunes.worker.derived import (
+    DerivedWorker,
+    HttpDerivedApi,
+    default_settings,
 )
 from ultimatetunes.worker.downloader import (
     Downloader,
@@ -114,6 +120,7 @@ class Worker:
         settings: WorkerSettings,
         worker_id: str,
         runtime: Runtime | None = None,
+        derived: DerivedWorker | None = None,
         clock: Clock | None = None,
         sleep: Sleep = anyio.sleep,
     ) -> None:
@@ -125,6 +132,7 @@ class Worker:
         self.settings = settings
         self.worker_id = worker_id
         self.runtime = runtime
+        self.derived = derived
         self.clock = clock or SystemClock()
         self.sleep = sleep
         self.paused_until = 0.0
@@ -168,11 +176,17 @@ class Worker:
         if claimed is None:  # stopping
             return 0.0
         if isinstance(claimed, NoJob):
-            if claimed.retry_after_s is None:
-                return self.settings.poll_interval_s
-            return claimed.retry_after_s
+            return await self._idle(claimed)
         await self.process(claimed, stop or anyio.Event())
         return 0.0
+
+    async def _idle(self, claimed: NoJob) -> float:
+        """No download waits: make one derived iPod copy if one does, else wait."""
+        if self.derived is not None and await self.derived.run_once():
+            return 0.0  # a copy was made: look for work again at once
+        if claimed.retry_after_s is None:
+            return self.settings.poll_interval_s
+        return claimed.retry_after_s
 
     async def _claim(self, stop: anyio.Event | None) -> ClaimedJob | NoJob | None:
         """The claim, abandoned (None) when `stop` is set while the api holds it (long poll):
@@ -445,6 +459,7 @@ def build_worker(settings: Settings, worker: WorkerSettings, client: httpx.Async
         if worker.ytdlp_pot_provider_url is not None:
             # A bare base URL (validated: no credentials, path or query), safe to log.
             log.info("yt-dlp: PO token provider at %s", worker.ytdlp_pot_provider_url)
+    worker_id = worker.worker_id or default_worker_id()
     return Worker(
         api=api,
         downloader=downloader,
@@ -452,8 +467,26 @@ def build_worker(settings: Settings, worker: WorkerSettings, client: httpx.Async
         staging=staging,
         library=library,
         settings=worker,
-        worker_id=worker.worker_id or default_worker_id(),
+        worker_id=worker_id,
         runtime=runtime,
+        derived=_derived_worker(settings, api, worker_id),
+    )
+
+
+def _derived_worker(settings: Settings, api: HttpWorkerApi, worker_id: str) -> DerivedWorker | None:
+    """The iPod derived-copy pass, only when `UT_IPOD_DERIVE_ENABLED` is set (it needs the
+    derived volume mounted read-write; PLAN T61)."""
+    ipod = IpodSettings()
+    if not ipod.ipod_derive_enabled:
+        return None
+    from ultimatetunes.tagging.ffmpeg import run_process  # noqa: PLC0415
+
+    return DerivedWorker(
+        api=HttpDerivedApi(api),
+        runner=run_process,
+        clock=SystemClock(),
+        settings=default_settings(settings.music_dir, settings.staging_dir, ipod.ipod_derived_dir),
+        worker_id=worker_id,
     )
 
 

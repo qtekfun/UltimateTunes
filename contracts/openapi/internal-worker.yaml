@@ -101,6 +101,7 @@ tags:
 - name: jobs
 - name: library
 - name: workers
+- name: ipod
 paths:
   /internal/v1/jobs/claim:
     post:
@@ -670,6 +671,173 @@ paths:
                 youtubeCookies: "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t1999999999\tSID\tEXAMPLE-invented\n"
         '204':
           description: No cookies are set (or they cannot be read).
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /internal/v1/ipod/derived/claim:
+    post:
+      operationId: claimDerived
+      tags:
+      - ipod
+      summary: Claim a derived iPod copy to make
+      description: "Picks the oldest pending copy (or a failed one whose backoff has passed) and leases it to the worker. The api hashes the library file here, so `sourceSha256` is the real hash of `sourcePath`. 204 when nothing is waiting. The lease is `leaseSeconds` long; extend it with `heartbeat`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DerivedClaim'
+            example:
+              workerId: worker-1
+              leaseSeconds: 120
+      responses:
+        '200':
+          description: A copy to make.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DerivedJob'
+              example:
+                trackId: 0199d6a2-4c1e-7b3a-9f10-2a6c8e01c005
+                sourceSha256: 4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce
+                sourcePath: The Paper Lanterns/Lanterns at Dusk/04 - Paper Moons (Live).opus
+                coverPath: The Paper Lanterns/Lanterns at Dusk/cover.jpg
+                leaseSeconds: 120
+                tags:
+                  title: Paper Moons (Live)
+                  artist: The Paper Lanterns
+                  album: Lanterns at Dusk
+                  albumArtist: The Paper Lanterns
+                  genre: Indie
+                  track: 4
+                  disc: 1
+                  year: 2024
+        '204':
+          description: Nothing to make.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /internal/v1/ipod/derived/{trackId}/heartbeat:
+    post:
+      operationId: heartbeatDerived
+      tags:
+      - ipod
+      summary: Extend the lease of a derived copy
+      description: "Idempotent. `409 lease_lost` when the lease expired or belongs to another worker: stop and discard the work."
+      parameters:
+      - name: trackId
+        in: path
+        required: true
+        schema:
+          type: string
+        example: 0199d6a2-4c1e-7b3a-9f10-2a6c8e01c005
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DerivedLease'
+            example:
+              workerId: worker-1
+              sourceSha256: 4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce
+              leaseSeconds: 120
+      responses:
+        '204':
+          description: Lease extended.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/LeaseConflict'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /internal/v1/ipod/derived/{trackId}/complete:
+    post:
+      operationId: completeDerived
+      tags:
+      - ipod
+      summary: Report a finished derived copy
+      description: "The worker wrote the file at the path the api derives from the track and the source hash (`derived_rel_path`), under the derived volume. The api verifies it exists with this size, then marks the copy `ready`. Idempotent with the same owner."
+      parameters:
+      - name: trackId
+        in: path
+        required: true
+        schema:
+          type: string
+        example: 0199d6a2-4c1e-7b3a-9f10-2a6c8e01c005
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DerivedComplete'
+            example:
+              workerId: worker-1
+              sourceSha256: 4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce
+              sizeBytes: 6012345
+              sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+      responses:
+        '204':
+          description: Recorded.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/LeaseConflict'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /internal/v1/ipod/derived/{trackId}/fail:
+    post:
+      operationId: failDerived
+      tags:
+      - ipod
+      summary: Report a failed derived copy
+      description: "A permanent failure (the source is gone or changed) stops retries; any other one is retried with backoff. The reason is stored trimmed and never echoed."
+      parameters:
+      - name: trackId
+        in: path
+        required: true
+        schema:
+          type: string
+        example: 0199d6a2-4c1e-7b3a-9f10-2a6c8e01c005
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DerivedFail'
+            example:
+              workerId: worker-1
+              sourceSha256: 4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce
+              reason: ffmpeg exited 1
+              permanent: false
+      responses:
+        '204':
+          description: Recorded.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/LeaseConflict'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
@@ -1621,3 +1789,137 @@ components:
           type: string
         libraryPath:
           $ref: '#/components/schemas/RelativePath'
+    DerivedClaim:
+      type: object
+      required:
+      - workerId
+      properties:
+        workerId:
+          type: string
+          minLength: 1
+          maxLength: 100
+        leaseSeconds:
+          type: integer
+          minimum: 15
+          maximum: 600
+          default: 120
+    DerivedTags:
+      type: object
+      properties:
+        title:
+          type:
+          - string
+          - 'null'
+        artist:
+          type:
+          - string
+          - 'null'
+        album:
+          type:
+          - string
+          - 'null'
+        albumArtist:
+          type:
+          - string
+          - 'null'
+        genre:
+          type:
+          - string
+          - 'null'
+        track:
+          type:
+          - integer
+          - 'null'
+        disc:
+          type:
+          - integer
+          - 'null'
+        year:
+          type:
+          - integer
+          - 'null'
+    DerivedJob:
+      type: object
+      required:
+      - trackId
+      - sourceSha256
+      - sourcePath
+      - coverPath
+      - leaseSeconds
+      - tags
+      properties:
+        trackId:
+          type: string
+        sourceSha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        sourcePath:
+          $ref: '#/components/schemas/RelativePath'
+        coverPath:
+          type:
+          - string
+          - 'null'
+          description: Library-relative path of the album cover, or null.
+        leaseSeconds:
+          type: integer
+        tags:
+          $ref: '#/components/schemas/DerivedTags'
+    DerivedLease:
+      type: object
+      required:
+      - workerId
+      - sourceSha256
+      properties:
+        workerId:
+          type: string
+          minLength: 1
+          maxLength: 100
+        sourceSha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        leaseSeconds:
+          type: integer
+          minimum: 15
+          maximum: 600
+          default: 120
+    DerivedComplete:
+      type: object
+      required:
+      - workerId
+      - sourceSha256
+      - sizeBytes
+      - sha256
+      properties:
+        workerId:
+          type: string
+          minLength: 1
+          maxLength: 100
+        sourceSha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        sizeBytes:
+          type: integer
+          minimum: 1
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+    DerivedFail:
+      type: object
+      required:
+      - workerId
+      - sourceSha256
+      - reason
+      - permanent
+      properties:
+        workerId:
+          type: string
+          minLength: 1
+          maxLength: 100
+        sourceSha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+        reason:
+          type: string
+          maxLength: 2000
+        permanent:
+          type: boolean
