@@ -2117,7 +2117,7 @@ paths:
             example:
               name: Ana's nano
               model: nano7
-              deviceKey: 9f2c4a7e1d3b5a60c8e2f4b6d8a0c2e4f6a8b0d2c4e6f8a0b2d4c6e8f0a2b4c6
+              deviceKey: a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
       responses:
         '200':
           description: Already registered.
