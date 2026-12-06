@@ -46,6 +46,9 @@ internal fun Project.configureAndroid(android: CommonExtension) {
         compilerOptions {
             jvmTarget.set(JVM_TARGET)
             allWarningsAsErrors.set(true)
+            // Kotlin 2.5 adds a message to the exception of an exhaustive `when`, which Kover no longer
+            // recognises as the unreachable branch; keep the 2.4 code so the 100 % areas stay measurable.
+            freeCompilerArgs.add("-XXLanguage:-NoWhenBranchMatchedExceptionWithMessage")
         }
     }
 }

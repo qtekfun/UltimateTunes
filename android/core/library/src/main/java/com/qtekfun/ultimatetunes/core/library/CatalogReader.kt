@@ -47,8 +47,8 @@ internal class CatalogReader(
         while (offset < MAX_LIBRARY_SONGS) {
             val page = api.librarySongs(offset, pageSize).orStop()
             page.filterNot { it.isExternal }.forEach { song ->
-                songs.getOrPut(song.id.value) {
-                    song.toEntity(inLibrary = true).copy(starredAt = null)
+                if (song.id.value !in songs) {
+                    songs[song.id.value] = song.toEntity(inLibrary = true).copy(starredAt = null)
                 }
             }
             if (page.size < pageSize) break

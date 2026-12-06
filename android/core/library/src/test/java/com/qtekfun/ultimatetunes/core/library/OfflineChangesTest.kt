@@ -143,7 +143,7 @@ private class WritableServer(private val harness: CatalogHarness) {
                 Fault.BROKEN -> MockResponse(code = 500)
 
                 Fault.LOST_ANSWER -> {
-                    handle(query)
+                    val _ = handle(query)
                     dropped()
                 }
 
