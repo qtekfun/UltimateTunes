@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from tests.conftest import CONTRACTS
 from ultimatetunes.app import create_app
@@ -28,6 +29,8 @@ OTHER_ALBUM = "0199d6a2-4c1e-7b3a-9f10-2a6c8e012002"
 MINE = "0199d6a2-4c1e-7b3a-9f10-2a6c8e013001"  # Ana's private playlist
 THEIRS = "0199d6a2-4c1e-7b3a-9f10-2a6c8e013002"  # Ben's private playlist
 SHARED = "0199d6a2-4c1e-7b3a-9f10-2a6c8e013003"  # Ben's public playlist
+WORKER_TOKEN = "w" * 40
+WORKER = {"Authorization": f"Bearer {WORKER_TOKEN}"}
 KEY_A = "a1" * 32
 KEY_B = "b2" * 32
 NOW = "2026-10-12T08:00:00.000Z"
@@ -132,7 +135,12 @@ def _seed(services: Services) -> None:
 
 @pytest.fixture
 def services(settings: Settings, clock: FakeClock) -> Iterator[Services]:
-    configured = settings.model_copy(update={"migrations_dir": CONTRACTS / "db" / "migrations"})
+    configured = settings.model_copy(
+        update={
+            "migrations_dir": CONTRACTS / "db" / "migrations",
+            "worker_token": SecretStr(WORKER_TOKEN),
+        }
+    )
     conn = migrate.connect(configured.database_file)
     migrate.migrate(conn, configured.migrations_dir, clock)
     conn.close()

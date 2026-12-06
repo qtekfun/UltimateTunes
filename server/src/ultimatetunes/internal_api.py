@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends, Request
 
 from ultimatetunes.core.services import services
 from ultimatetunes.errors import InvalidWorkerToken
+from ultimatetunes.ipod import internal_api as ipod_api
 from ultimatetunes.jobs import internal_api as job_api
 from ultimatetunes.library import internal_api as library_api
 from ultimatetunes.podcasts import internal_api as podcast_api
@@ -38,4 +39,5 @@ def build_internal_router() -> APIRouter:
     api.include_router(job_api.router)
     api.include_router(library_api.router)
     api.include_router(podcast_api.router)
+    api.include_router(ipod_api.router)
     return api

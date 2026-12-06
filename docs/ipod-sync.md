@@ -71,3 +71,19 @@ web (/web, server)             helper on the user's machine (Linux first)       
 - **Firmware strictness is not fully known.** Only the signature is checked by our tools, and the device accepted what iOpenPod wrote. Other firmware versions are untested.
 - **Two models only.** Anything else is out of scope until a device is available.
 - **Provenance of the signature code** (open question 2).
+
+## Derived copies in operation (T61)
+
+- **Turn it on:** set `UT_IPOD_DERIVE_ENABLED=true` for the worker. Both services mount the
+  `ipod_derived` volume at `/ipod-derived` (`UT_IPOD_DERIVED_DIR`). Without the flag the manifest
+  still lists tracks as `pending`, and nothing makes them.
+- **Flow:** the manifest asks for a copy of each `pending` track. When no download waits, the worker
+  claims one over the internal API; the api hashes the library file, the worker makes the AAC file
+  with ffmpeg (256 kbit/s, native encoder, cover from the album's cover file), keeps the lease with
+  a heartbeat, and reports. A failure backs off one minute, doubling up to six hours, five
+  attempts; a changed or missing source fails for good.
+- **Disk:** the api deletes the copies asked for longest ago once the total passes
+  `UT_IPOD_DERIVED_BUDGET_BYTES` (10 GiB), never one used in the last `UT_IPOD_DERIVED_MIN_AGE_S`
+  (an hour) or pinned by a running download.
+- **Limits:** a retag after the copy is made is not picked up until the copy is evicted; a track
+  whose album has no cover file gets a copy without cover.

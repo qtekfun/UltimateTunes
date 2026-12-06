@@ -392,3 +392,8 @@ class HttpWorkerApi:
         if response.status_code == httpx.codes.NO_CONTENT:
             return None
         return _opt_str(response.json().get("youtubeCookies"))
+
+    async def post_json(self, path: str, body: dict[str, Any]) -> httpx.Response:
+        """A POST to the internal API with the worker's token and the usual retries; problem
+        answers become typed errors (used by the derived-copy client)."""
+        return await self._call("POST", path, body)
