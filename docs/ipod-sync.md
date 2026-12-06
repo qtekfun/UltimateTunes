@@ -1,0 +1,73 @@
+<!--
+SPDX-FileCopyrightText: 2026 UltimateTunes contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+# Sync to iPod nano 6 and 7 (design proposal)
+
+Status: proposal, 2026-12-06. Evidence: [`spikes/T53.md`](spikes/T53.md). Nothing here is decided until it is recorded in SPEC §11 (task T54).
+
+## Goal
+
+From the web version, put chosen playlists, favourites and albums on an iPod nano 6th or 7th generation, with cover art, and bring play counts back. Linux first. Own the code: no runtime dependency on other projects.
+
+## Principles
+
+1. **Read before write.** The first deliverables never write to a device. Writing comes after the reader and the verifier are trusted on both models.
+2. **Never lose a library.** A failed or interrupted write must be recoverable: backup first, verify after, refuse what is not understood.
+3. **The library stays as it is.** Files are never transcoded in the library (SPEC §11). The iPod gets a derived AAC copy.
+4. **No device identifier leaves the machine or enters the repository.** The GUID (the device's serial) is read from the mounted volume and used only to sign. The server may keep a salted hash to recognise a device, never the GUID.
+5. **No new runtime dependency without approval** (SPEC §6). The signature code is vendored from `dstaley/hashab` (Unlicense) and then ported, with the notice kept.
+
+## Architecture
+
+```
+web (/web, server)             helper on the user's machine (Linux first)        the iPod (FAT32 volume)
+  iPods page: devices,   <-->   ultimatetunes-ipod: reads SysInfo, pulls the  --> iPod_Control/ (iTunesCDB,
+  sync sets, last sync          manifest and the derived files from the server,     itlp, ArtworkDB, Music)
+        |                       writes and signs the library
+  server: sync sets, export manifest, derived AAC copies (worker, ffmpeg)
+```
+
+- **Library `ultimatetunes_ipod`** (pure Python, no network): model of the device library, reader, verifier, writer, HashAB, backup and restore. It is the one that must be correct, with the most tests.
+- **Helper CLI** on top of it: `scan`, `verify`, `backup`, `sync`, `restore`. Talks to the server only through the public API with an API key.
+- **Server**: sync sets per device, an export manifest (tracks, tags, cover, derived file URL), and a worker job that makes the derived copy.
+- **Web**: the page that chooses what to sync and shows the last result. The browser cannot see the mounted volume, so the helper does the writing. A browser-only writer (Chromium File System Access API plus a WebAssembly signature) is a later option, not a v1 goal.
+
+## Phases and tasks
+
+**Phase A — own the signature and read (no device writes)**
+- T54 Decisions (coordinator): record in SPEC §11 the derived AAC copy (changing §9), vendoring HashAB, the `ipod/` package and its ownership entry, the device-id rule, and what is out of scope.
+- T55 HashAB in Python, from the C sources. Tests with synthetic vectors. Real-device vectors only in a local, opt-in test that is never committed.
+- T56 Reader and verifier: `iTunesCDB`, the SQLite set, `ArtworkDB`, `Locations.itdb.cbk`; `verify` reproduces the signatures of both models. Fixtures are synthetic.
+
+**Phase B — own writer**
+- T57 Writer: add and remove tracks, playlists. Regenerates the SQLite set and `.cbk`, signs `iTunesCDB` with scheme 3. Works on a copy first.
+- T58 Artwork per model (nano 6 and nano 7 formats), from the embedded cover.
+- T59 Safety: backup and restore, dry run, lock, write order, refusal of unknown schema or firmware; a local, opt-in test on the two real devices.
+
+**Phase C — server**
+- T60 Contracts (coordinator): export manifest, sync sets, derived-copy job.
+- T61 Worker: derived AAC copy (ffmpeg native encoder, about 256 kbit/s, tags and square cover embedded), cached and evicted. **100 %** on the cache rules.
+- T62 Server: sync sets per device, manifest endpoint, admin settings.
+
+**Phase D — product**
+- T63 Helper CLI: detect the mounted iPod, read `SysInfo`, run a sync end to end, restore.
+- T64 Web page "iPods": register a device, choose what to sync, last result, how to run the helper.
+- T65 Play counts and ratings back to the server (reads `Play Counts` before the write).
+
+**Later, not planned**: browser-only writer, other iPod models, Windows and macOS.
+
+## Open questions for the owner
+
+1. **Reuse of iOpenPod code.** It is GPL-3.0-or-later, the same as this project, so copying with notices is allowed. The alternative is writing only from its documentation and our own captures. Copying is faster; writing from notes keeps the project independent of its structure.
+2. **Vendoring HashAB.** The code is public domain but was derived from the device firmware. Accept it, or keep the signature step behind a documented provider interface.
+3. **Bitrate and codec of the derived copy.** AAC about 256 kbit/s is the proposal; ALAC is possible and much bigger.
+4. **Where the helper lives.** In this repository (`ipod/`), shipped in a release as a Python wheel, or as a separate project.
+
+## Risks
+
+- **A wrong write can leave an empty library.** Seen once with a generic library on a nano 6. Mitigation: principles 1 and 2, and tests on copies.
+- **Firmware strictness is not fully known.** Only the signature is checked by our tools, and the device accepted what iOpenPod wrote. Other firmware versions are untested.
+- **Two models only.** Anything else is out of scope until a device is available.
+- **Provenance of the signature code** (open question 2).

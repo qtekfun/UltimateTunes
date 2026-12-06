@@ -140,6 +140,21 @@ Order: T40 and T41 can start while T33 to T35 run; T42 to T48 after T35 (**rc**)
 - [ ] **T51 Worker: feed episodes**. Depends T50. *Verification:* tests with a local fake feed.
 - [ ] **T52 App and security review**: add by address and OPML in the app and the panel; independent review in security mode. Depends T51. *Verification:* review without blocking findings.
 
+## Wave 6 — iPod nano 6 and 7 sync (proposal: `docs/ipod-sync.md`; evidence: `docs/spikes/T53.md`)
+- [x] **T53 Spike**: sync to iPod nano 6 and 7 from Linux: layout, signatures, free HashAB, artwork, what to own. *Verification:* report `docs/spikes/T53.md`. *Result:* works on both models with an external tool; the free signature code reproduces every valid signature found. Our own writer is not verified.
+- [ ] **T54 Decisions** (coordinator): derived AAC copy and the §9 change, vendoring HashAB, the `ipod/` package and its ownership entry, the device-id rule. *Verification:* decision in SPEC §11, approved by the owner.
+- [ ] **T55 HashAB in Python**. Depends T54. *Verification:* synthetic vectors; a local opt-in test with real signatures that is never committed.
+- [ ] **T56 iPod reader and verifier**. Depends T55. *Verification:* synthetic fixtures; `verify` reproduces the signatures of a nano 6 and a nano 7 in a local test.
+- [ ] **T57 iPod writer**: add and remove tracks, playlists, regenerate the SQLite set and `.cbk`, sign. Depends T56. *Verification:* output re-read by the verifier; works on a copy before a device.
+- [ ] **T58 iPod artwork** for both models. Depends T57. *Verification:* fixtures per model; cover seen on a nano 6 and a nano 7.
+- [ ] **T59 iPod safety**: backup and restore, dry run, lock, refusal of unknown schema or firmware. Depends T57. *Verification:* interrupted-write tests on copies; restore tried on both devices.
+- [ ] **T60 Contracts** (coordinator): export manifest, sync sets, derived-copy job. Depends T54. *Verification:* contracts validate.
+- [ ] **T61 Worker: derived AAC copy**, cached and evicted. Depends T60. *Verification:* tests with the fake downloader; **100 %** on the cache rules.
+- [ ] **T62 Server: sync sets and manifest**. Depends T60. *Verification:* tests with the fake catalog.
+- [ ] **T63 Helper CLI**: scan, verify, backup, sync, restore. Depends T59, T62. *Verification:* end to end on a copy, then on a nano 6 and a nano 7.
+- [ ] **T64 Web page "iPods"**. Depends T62. *Verification:* web tests; run in the browser.
+- [ ] **T65 Play counts and ratings back**. Depends T63. *Verification:* tests with a fixture; run on a device.
+
 ## Phase 5 — Kubernetes (after 1.0, when the author decides)
 - [ ] **T25 PostgreSQL driver**: repository layer on psycopg; full test suite on both databases in CI; SQLite → PostgreSQL data migration command. *Verification:* CI matrix green; a copy of the real library migrated and checked.
 - [ ] **T26 Shared state on Redis**: `TtlCache`, `RateLimiter`, `InFlight`, `JobQueue` implementations with the same contract tests as the in-process ones. *Verification:* two api replicas share rate limits and deduplicate downloads (integration test).
