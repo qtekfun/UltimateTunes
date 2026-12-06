@@ -42,6 +42,7 @@ from ultimatetunes.core.security_log import RequestContext
 from ultimatetunes.core.services import Services, build_services
 from ultimatetunes.errors import InternalError, InvalidParameter, TunesError
 from ultimatetunes.internal_api import build_internal_router
+from ultimatetunes.ipod import web as ipod_web
 from ultimatetunes.jobs import web as jobs_web
 from ultimatetunes.library import web as library_web
 from ultimatetunes.podcasts import web as podcasts_web
@@ -70,6 +71,7 @@ AREAS: tuple[AreaHook, ...] = (
     canary_web,
     web_player,
     podcasts_web,
+    ipod_web,
 )
 
 

@@ -76,6 +76,8 @@ services:
       # so nothing on the api's other networks (`default`, a reverse proxy's shared network)
       # can even connect to it. The client port (8044) still listens everywhere.
       UT_INTERNAL_HOST: ${UT_API_INTERNAL_ADDRESS:-10.213.44.250}
+      UT_IPOD_DERIVED_DIR: /ipod-derived
+      UT_IPOD_DERIVED_BUDGET_BYTES: ${UT_IPOD_DERIVED_BUDGET_BYTES:-10737418240}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -92,6 +94,8 @@ services:
       - data:/data
       - ${UT_MUSIC_PATH:?set UT_MUSIC_PATH}:/music
       - staging:/staging
+      # The derived AAC copies for iPods (docs/ipod-sync.md): the api serves and evicts them.
+      - ipod_derived:/ipod-derived
     secrets:
       - source: worker_token
         # pydantic-settings reads /run/secrets/<env name>, prefix included.
@@ -148,7 +152,11 @@ services:
       - ${UT_MUSIC_PATH:?set UT_MUSIC_PATH}:/music
       - staging:/staging
       - ytdlp:/opt/ytdlp
+      - ipod_derived:/ipod-derived
     environment:
+      # Derived AAC copies for iPods (docs/ipod-sync.md): off until the admin turns it on.
+      UT_IPOD_DERIVE_ENABLED: ${UT_IPOD_DERIVE_ENABLED:-false}
+      UT_IPOD_DERIVED_DIR: /ipod-derived
       # The api's internal listener (UT_INTERNAL_PORT), not the client port. `api` resolves to
       # its address on `internal`, the only network the worker shares with it.
       UT_API_URL: http://api:8045
@@ -277,3 +285,4 @@ volumes:
   data:
   staging:
   ytdlp:
+  ipod_derived:

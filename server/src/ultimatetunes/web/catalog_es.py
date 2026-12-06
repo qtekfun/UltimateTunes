@@ -274,4 +274,31 @@ ES: dict[str, str] = {
     ),
     "Set up two-factor authentication": "Configurar la autenticación de doble factor",
     "QR code for your authenticator app": "Código QR para tu aplicación de autenticación",
+    "iPods": "iPods",
+    "Manage your iPods": "Gestiona tus iPods",
+    "iPod removed.": "iPod eliminado.",
+    "Saved.": "Guardado.",
+    "The size limit must be a whole number of GB (or empty).": (
+        "El límite de tamaño debe ser un número entero de GB (o vacío)."
+    ),
+    (
+        "An iPod appears here the first time you sync it with the helper program on your "
+        "computer. Choose what it carries; the helper copies it the next time you sync."
+    ): (
+        "Un iPod aparece aquí la primera vez que lo sincronizas con el programa auxiliar de tu "
+        "ordenador. Elige qué lleva; el programa lo copia la próxima vez que sincronices."
+    ),
+    "Last sync: %(status)s, %(added)s added, %(removed)s removed": (
+        "Última sincronización: %(status)s, %(added)s añadidas, %(removed)s quitadas"
+    ),
+    "Never synced.": "Nunca sincronizado.",
+    "Size limit (GB, empty for none)": "Límite de tamaño (GB, vacío para ninguno)",
+    "Carries": "Lleva",
+    "Save": "Guardar",
+    "Remove this iPod": "Quitar este iPod",
+    "No iPods yet.": "Todavía no hay iPods.",
+    "ok": "correcta",
+    "partial": "parcial",
+    "failed": "fallida",
+    "cancelled": "cancelada",
 }

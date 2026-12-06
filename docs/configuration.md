@@ -126,7 +126,11 @@ The admin's own guide is [admin-guide.md](admin-guide.md); deployment examples a
 | `UT_PODCAST_REFRESH_BACKOFF_MAX_S` | `86400` | api | Longest wait for a show whose checks keep failing (the interval doubles each time). |
 | `UT_PODCAST_BACK_CATALOG_MAX` | `500` | api | Episodes of a show the older ones are fetched up to. |
 | `UT_PODCAST_EXPIRY_INTERVAL_S` | `600` | api | How often downloaded episodes are checked for expiry; `0` turns it off. An episode is freed 7 days after every follower played it, or 90 days after its download, unless someone keeps it. |
-| `UT_IPOD_DERIVED_DIR` | `/data/ipod-derived` | api | Where the derived AAC copies for iPods are kept (`/ut/v1/ipod/tracks/{id}/derived` serves from it). Never inside the library. |
+| `UT_IPOD_DERIVED_DIR` | `/data/ipod-derived` | api, worker | Where the derived AAC copies for iPods are kept (`/ut/v1/ipod/tracks/{id}/derived` serves from it; the worker writes there). Never inside the library. |
+| `UT_IPOD_DERIVE_ENABLED` | `false` | worker | The worker makes the derived AAC copies for iPods when no download waits. Needs the derived volume mounted read-write and `/music` readable. |
+| `UT_IPOD_DERIVED_BUDGET_BYTES` | `10737418240` | api | Disk budget of the derived copies. Above it the api deletes the ones asked for longest ago. |
+| `UT_IPOD_DERIVED_MIN_AGE_S` | `3600` | api | A derived copy used more recently than this is never evicted. |
+| `UT_IPOD_EVICT_INTERVAL_S` | `600` | api | Seconds between two eviction passes of the derived copies; `0` turns eviction off. |
 | `UT_RADIO` | `true` | api | Off: radio and similar songs answer "feature disabled". |
 | `UT_RECOMMENDATIONS` | `true` | api | Off (or `UT_RADIO` off): `/ut/v1/recommendations` answers "feature disabled". Recommendations seed the YouTube Music radio from your own plays and favourites. |
 | `UT_RECOMMENDATION_SEEDS` | `4` | api | How many of your most-played and favourite songs seed the recommendations (one radio each). |
