@@ -1,0 +1,15 @@
+{
+    "startedAt": "2026-12-06T18:20:00.000Z",
+    "finishedAt": "2026-12-06T18:30:00.000Z",
+    "status": "ok",
+    "added": 12,
+    "removed": 3,
+    "errors": [],
+    "plays": [
+        {
+            "trackId": "0199d6a2-4c1e-7b3a-9f10-2a6c8e011001",
+            "count": 2,
+            "lastPlayedAt": "2026-12-05T20:00:00.000Z"
+        }
+    ]
+}

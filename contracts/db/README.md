@@ -58,6 +58,8 @@ Migrations from different ranges are applied in plain numeric order. A stream mi
 
 `0702_podcasts` (coordinator, T41) adds `podcast_shows`, `podcast_episodes`, `podcast_follows` and `podcast_progress`. `0703_jobs_episodes` rebuilds `jobs` so it also holds episode downloads. `0704_podcast_auto_download` marks the new episodes waiting for their automatic download (T43). A rebuild copies a fixed list of columns, so **any later change to `jobs` must be numbered above `0703`** (a migration in a stream range would run before the rebuild on a new database).
 
+`0705_ipod_sync` (coordinator, T60) adds `ipod_devices`, `ipod_device_sources`, `ipod_sync_reports` and `ipod_derived`. Devices are identified by a hash the user's helper makes (`device_key`); no serial number is ever stored.
+
 ## Tables in `0001_init.sql`
 
 | Table | Purpose | Main users |

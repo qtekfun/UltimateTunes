@@ -16,6 +16,7 @@ where the contract allows anonymous calls, `public_router`:
 | `imports/routes.py` | `/ut/v1/imports` | T11 |
 | `youtube/routes.py` | `/ut/v1/youtube-cookies` (admin only) | D14 |
 | `podcasts/routes.py` | `/ut/v1/podcasts/…` (parts still stubs) | T42 to T44 |
+| `ipod/routes.py` | `/ut/v1/ipod/…` (stubs) | T61, T62 |
 
 Errors are `TunesError`s rendered as problems by the app's exception handler.
 """
@@ -25,6 +26,7 @@ from fastapi import APIRouter, Depends
 from ultimatetunes.auth import routes as auth_routes
 from ultimatetunes.core.authn import current_principal
 from ultimatetunes.imports import routes as import_routes
+from ultimatetunes.ipod import routes as ipod_routes
 from ultimatetunes.jobs import routes as job_routes
 from ultimatetunes.podcasts import routes as podcast_routes
 from ultimatetunes.radio import routes as radio_routes
@@ -48,6 +50,7 @@ def build_ut_router() -> APIRouter:
         import_routes,
         youtube_routes,
         podcast_routes,
+        ipod_routes,
     ):
         authenticated.include_router(module.router)
     api.include_router(authenticated)
