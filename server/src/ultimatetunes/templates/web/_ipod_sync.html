@@ -12,7 +12,7 @@
   <progress data-progress hidden></progress>
   <div data-summary hidden>
     <p>{{ _("To add:") }} <strong data-added></strong> · {{ _("To remove:") }} <strong data-removed></strong> · {{ _("Kept:") }} <strong data-kept></strong> · {{ _("Waiting for a copy:") }} <strong data-waiting></strong><span data-failures hidden> · {{ _("Without a copy (it failed):") }} <strong data-failed></strong></span></p>
-    <details><summary>{{ _("See the list") }}</summary><pre data-lines></pre></details>
+    <details data-details><summary>{{ _("See the list") }}</summary><pre data-lines></pre></details>
     <button class="primary" type="button" data-action="apply" data-apply>{{ _("Sync now") }}</button>
   </div>
   <button class="secondary" type="button" data-action="restore" data-restore hidden>{{ _("Put the previous library back") }}</button>
