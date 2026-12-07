@@ -9,6 +9,19 @@ All notable changes to UltimateTunes (server and app share one version). Written
 
 ## [Unreleased]
 
+## [1.0.0-rc.28] - 2026-12-07
+
+Release candidate of 1.0: sync an iPod nano from the browser, with nothing to install.
+
+### Added
+- Web: the "iPods" page syncs the device itself (Chrome, Chromium or Edge on a computer): choose its drive, check the changes and sync. It can leave on the iPod only what is chosen, and puts the previous library back if a sync is cut short.
+- Web and server: "The whole library" as something an iPod carries.
+- Helper: progress while it works, a summary of the dry run and `--replace-all`.
+
+### Fixed
+- Server: the iPod copies are also made from your own MP3 and FLAC files.
+- Helper: a delivered sync report is no longer shown as an error.
+
 ## [1.0.0-rc.27] - 2026-12-07
 
 Release candidate of 1.0: the server now makes the iPod copies.

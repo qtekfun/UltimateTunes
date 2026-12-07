@@ -1,0 +1,1 @@
+Sync an iPod from the web player. The app itself is unchanged.
