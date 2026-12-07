@@ -341,3 +341,36 @@ async def test_real_ffmpeg_makes_an_ipod_ready_m4a(
     assert result.duration_ms is not None
     assert abs(result.duration_ms - 2000) <= 1000
     assert leftovers(settings) == [result.path]
+
+
+@pytest.mark.skipif(
+    shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
+    reason="ffmpeg and ffprobe are not installed",
+)
+@pytest.mark.parametrize("suffix", ["mp3", "flac"])
+async def test_the_users_own_files_are_copied_even_with_a_picture_inside(
+    settings: DeriveSettings, clock: FakeClock, suffix: str
+) -> None:
+    ffmpeg = shutil.which("ffmpeg") or ""
+    src = settings.roots.library / f"own.{suffix}"
+    quiet = [ffmpeg, "-nostdin", "-loglevel", "error"]
+    made = await run_process(
+        [
+            *quiet,
+            *("-f", "lavfi", "-i", "sine=frequency=440:duration=1"),
+            *("-f", "lavfi", "-i", "color=red:s=300x300:d=1"),
+            *("-map", "0:a", "-map", "1:v", "-frames:v", "1", "-c:v", "mjpeg"),
+            *("-disposition:v", "attached_pic", str(src)),
+        ],
+        30,
+    )
+    assert made.returncode == 0
+    real = DeriveSettings(
+        settings.roots,
+        ffmpeg=Path(ffmpeg),
+        ffprobe=Path(shutil.which("ffprobe") or ""),
+    )
+    sha = hashlib.sha256(src.read_bytes()).hexdigest()
+    job = DeriveJob(f"own-{suffix}", sha, src, Tags(title="Own"), None)
+    result = await derive(job, run_process, clock, real)
+    assert (settings.roots.derived / result.path).stat().st_size > 0
