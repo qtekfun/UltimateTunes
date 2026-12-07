@@ -84,6 +84,11 @@ def _parser() -> argparse.ArgumentParser:
     sync.add_argument("--name", default="iPod", help="the name the server shows for this device")
     sync.add_argument("--apply", action="store_true", help="write to the device (else a dry run)")
     sync.add_argument("--allow-shrink", action="store_true", help="allow removing most tracks")
+    sync.add_argument(
+        "--replace-all",
+        action="store_true",
+        help="leave only what the server lists: remove every other track and its file",
+    )
     return parser
 
 
@@ -159,6 +164,7 @@ def _sync(args: argparse.Namespace, env: Mapping[str, str], deps: Deps) -> int:
         device_name=args.name,
         apply=args.apply,
         allow_shrink=args.allow_shrink,
+        replace_all=args.replace_all,
         now=deps.now,
         progress=deps.progress,
     )
@@ -173,6 +179,11 @@ def _sync(args: argparse.Namespace, env: Mapping[str, str], deps: Deps) -> int:
         deps.out(f"error: {error}")
     if outcome.status == "dry-run":
         deps.out("dry run: nothing was written; add --apply to write")
+        if args.replace_all:
+            deps.out(
+                "warning: --replace-all deletes music files too, and the automatic backup does "
+                "not hold them; copy the iPod first if you may want them back"
+            )
     return FAILED if outcome.status == "failed" else OK
 
 

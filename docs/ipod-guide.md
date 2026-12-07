@@ -120,6 +120,21 @@ is never touched. As a guard, it refuses to remove more than half of its tracks 
 example after choosing the wrong sources) unless you pass `--allow-shrink`. Playlists on the
 iPod are not created yet.
 
+### Replacing everything on the iPod
+
+`--replace-all` leaves on the iPod only what you chose on the server: every other track is
+removed, **whoever put it there**, with its music file. Run it first without `--apply` to read the
+list. Those files are not in the automatic backup (it holds the library, not the music), so copy
+the whole iPod first if you may want them back:
+
+```
+cp -a /run/media/$USER/IPOD ~/ipod-copy
+```
+
+It refuses to write while copies are still being made on the server, never acts on an empty
+selection, and removes nothing if a download fails. Playlists made on the iPod stay, without the
+removed songs.
+
 ## Play counts
 
 What you play on the iPod is read at the next sync and added to your plays on the server, like a

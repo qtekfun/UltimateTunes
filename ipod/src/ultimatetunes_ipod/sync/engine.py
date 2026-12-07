@@ -69,6 +69,7 @@ class Options:
     device_name: str = "iPod"
     apply: bool = False
     allow_shrink: bool = False
+    replace_all: bool = False  # leave only what the server lists, whoever put the rest there
     now: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
     urandom: Callable[[int], bytes] = os.urandom
     pid: int = field(default_factory=os.getpid)
@@ -107,6 +108,22 @@ def _guard(diff: differ.Diff, owned: int, allow: bool) -> None:
         raise SyncError(
             f"this would remove {len(diff.remove)} of {owned} tracks; "
             "check the device's sources on the server, or pass --allow-shrink"
+        )
+
+
+def _guard_replace(manifest: Manifest, apply: bool) -> None:
+    """`replace_all` deletes music it did not put there, which no backup brings back: never on
+    an empty or half-made selection."""
+    if not any(t.copy_sha256 for t in manifest.tracks):
+        raise SyncError(
+            "the server has no copy ready for this iPod, so --replace-all would only empty it; "
+            "choose its music on the server, or try again later"
+        )
+    waiting = sum(1 for t in manifest.tracks if t.copy_sha256 is None and not t.copy_failed)
+    if apply and waiting:
+        raise SyncError(
+            f"{waiting} copies are still being made and --replace-all would leave the iPod "
+            "without them; try again later"
         )
 
 
@@ -171,6 +188,19 @@ def _verify(options: Options, expected: set[int]) -> None:
         raise SyncError("the SQLite set of the device is not sound after the write")
 
 
+def _compare(
+    options: Options, manifest: Manifest, tracks: tuple[entries.Track, ...]
+) -> differ.Diff:
+    """The changes to make, refused here when they look like a mistake."""
+    diff = differ.compute(manifest.tracks, tracks, replace_all=options.replace_all)
+    if options.replace_all:
+        _guard_replace(manifest, options.apply)
+    else:
+        owned = sum(1 for t in tracks if identity.is_ours(t.dbid, t.location))
+        _guard(diff, owned, options.allow_shrink)
+    return diff
+
+
 def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
     info = identify(options.volume)
     device_id = remote.register(
@@ -181,15 +211,18 @@ def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
     cdb = (lib / "iTunesCDB").read_bytes()
     tree = container.body(cdb)
     tracks = entries.read_tracks(tree)
-    diff = differ.compute(manifest.tracks, tracks)
-    owned = sum(1 for t in tracks if identity.is_ours(t.dbid, t.location))
-    _guard(diff, owned, options.allow_shrink)
+    diff = _compare(options, manifest, tracks)
     outcome = Outcome(
         "dry-run",
         kept=diff.keep,
         skipped=diff.skipped,
         plan=[f"+ {t.artist} - {t.title}" for t in diff.add]
-        + [f"- {t.artist} - {t.title}" for t in diff.remove],
+        + [f"- {t.artist} - {t.title}" for t in diff.remove]
+        + [
+            f"! {t.artist} - {t.title}: the server could not make its copy"
+            for t in manifest.tracks
+            if t.copy_failed
+        ],
     )
     counts_file = lib / "Play Counts"
     found = plays.collect(
@@ -228,6 +261,7 @@ def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
         finally:
             for path in work.glob("*"):
                 path.unlink(missing_ok=True)
+    _remove_files(options.volume, diff.remove, outcome)
     outcome.added = added
     outcome.removed = len(diff.remove)
     outcome.status = "partial" if outcome.errors else "ok"
@@ -243,6 +277,8 @@ def _change(
     and has the backup that undoes this."""
     options = session.options
     downloaded = _download(session, diff.add, options.state_dir / "work", outcome)
+    if options.replace_all and len(downloaded) < len(diff.add):
+        raise SyncError("a download failed, so nothing was removed or written; try again")
     options.progress("preparing the new library", 0, 0)
     built = _build(options, device, diff, downloaded, cover_of)
     output = build_plan(built.output)
@@ -250,7 +286,6 @@ def _change(
     execute(output, options.volume, on_step=writing)
     options.progress("checking the iPod", 0, 0)
     _verify(options, built.dbids)
-    _delete_files(options.volume, diff.remove)
     return len(downloaded)
 
 
@@ -317,12 +352,6 @@ def _build(
         for dbid, e in entries.read_extras(tree).items()
     }
     old = entries.read_extras(tree)
-    for gone in diff.remove:
-        tree = cdb_writer.remove_track(tree, gone.track_id)
-        extras.pop(gone.dbid, None)
-        image = old[gone.dbid].artwork_id
-        if image and image in images.image_ids:
-            images.release(image)
     next_id = max((t.track_id for t in tracks), default=0) + 2
     covers = _Covers(images, cover_of, {t.location for t in tracks}, options.now())
     music: dict[str, Path] = {}
@@ -337,6 +366,13 @@ def _build(
         music[identity.music_key(new.location)] = path
         dbids.add(new.dbid)
         next_id += 2
+    # Removals last: a new track is built from one that is already there.
+    for gone in diff.remove:
+        tree = cdb_writer.remove_track(tree, gone.track_id)
+        extras.pop(gone.dbid, None)
+        image = old[gone.dbid].artwork_id
+        if image and image in images.image_ids:
+            images.release(image)
     cdb_writer.check_tree(tree)
     out = options.state_dir / "itlp"
     if out.exists():
@@ -391,6 +427,15 @@ def _delete_files(volume: Path, gone: tuple[entries.Track, ...]) -> None:
             continue
         if music in path.parents:
             path.unlink(missing_ok=True)
+
+
+def _remove_files(volume: Path, gone: tuple[entries.Track, ...], outcome: Outcome) -> None:
+    """After the new library is written and checked: a file that cannot be deleted is only left
+    over, and must not bring the old library back with some of its files already gone."""
+    try:
+        _delete_files(volume, gone)
+    except OSError as error:
+        outcome.errors.append(f"some removed files are still on the iPod ({type(error).__name__})")
 
 
 def _prune(folder: Path) -> None:

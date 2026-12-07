@@ -197,3 +197,8 @@ def test_redirects_are_refused_so_the_key_never_follows_one() -> None:
         api.manifest("d")
     assert info.value.status == 302
     http.close()
+
+
+def test_a_copy_the_server_gave_up_on_is_told_apart_from_one_still_waiting() -> None:
+    assert parse_track({"id": "a", "derived": {"state": "failed"}}).copy_failed
+    assert not parse_track({"id": "a", "derived": {"state": "pending"}}).copy_failed

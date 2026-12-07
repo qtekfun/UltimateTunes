@@ -18,7 +18,11 @@ class Diff:
     skipped: int  # wanted tracks whose copy is not ready yet
 
 
-def compute(wanted: Iterable[ManifestTrack], device: Iterable[Track]) -> Diff:
+def compute(
+    wanted: Iterable[ManifestTrack], device: Iterable[Track], *, replace_all: bool = False
+) -> Diff:
+    """What to add and remove. Only our own tracks are ever removed, unless `replace_all`: then
+    every track the server does not list goes."""
     ready = {}
     skipped = 0
     for item in wanted:
@@ -26,7 +30,9 @@ def compute(wanted: Iterable[ManifestTrack], device: Iterable[Track]) -> Diff:
             skipped += 1
         else:
             ready[identity.owned_dbid(item.id, item.copy_sha256)] = item
-    ours = {t.dbid: t for t in device if identity.is_ours(t.dbid, t.location)}
+    tracks = tuple(device)
+    ours = {t.dbid: t for t in tracks if identity.is_ours(t.dbid, t.location)}
     add = tuple(ready[dbid] for dbid in ready if dbid not in ours)
-    remove = tuple(ours[dbid] for dbid in ours if dbid not in ready)
+    candidates = tracks if replace_all else tuple(ours.values())
+    remove = tuple(t for t in candidates if t.dbid not in ready)
     return Diff(add, remove, len(ready.keys() & ours.keys()), skipped)

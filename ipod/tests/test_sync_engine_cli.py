@@ -16,7 +16,7 @@ from ultimatetunes_ipod import cli
 from ultimatetunes_ipod.errors import IpodError
 from ultimatetunes_ipod.itunes.artwork_writer import RawImage
 from ultimatetunes_ipod.sync import diff as differ
-from ultimatetunes_ipod.sync import engine
+from ultimatetunes_ipod.sync import engine, identity
 from ultimatetunes_ipod.sync.server import Manifest, ManifestTrack
 
 NOW = datetime(2026, 12, 7, 1, 2, 3, tzinfo=UTC)
@@ -577,3 +577,110 @@ def test_progress_in_a_log_is_a_few_lines(capsys: pytest.CaptureFixture[str]) ->
         "downloading 50/60",
         "downloading 60/60",
     ]
+
+
+# --- replace all -------------------------------------------------------------------------
+
+
+def replacing(tmp_path: Path, *, apply: bool = True) -> engine.Options:
+    return replace(options(tmp_path, apply=apply), replace_all=True)
+
+
+def library(pod: Path) -> list[str]:
+    from ultimatetunes_ipod.itunes import container, entries  # noqa: PLC0415
+
+    tree = container.body((pod / "iPod_Control/iTunes/iTunesCDB").read_bytes())
+    return [t.location for t in entries.read_tracks(tree)]
+
+
+def foreign_files(pod: Path) -> list[Path]:
+    """A music file for each track the device came with."""
+    made = []
+    for location in library(pod):
+        path = pod / "iPod_Control/Music" / identity.music_key(location)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"not ours")
+        made.append(path)
+    return made
+
+
+def test_replace_all_leaves_only_what_the_server_lists(tmp_path: Path) -> None:
+    from ultimatetunes_ipod.safety.identify import identify  # noqa: PLC0415
+
+    pod = full_volume(tmp_path)
+    old = foreign_files(pod)
+    stray = pod / "iPod_Control/Music/F00/stray.mp3"  # in no library: not this tool's business
+    stray.parent.mkdir(parents=True, exist_ok=True)
+    stray.write_bytes(b"x")
+
+    dry = engine.run(replacing(tmp_path, apply=False), Copies(item("a"), item("b")), picture)
+    assert (dry.added, dry.removed) == (2, 5)
+    assert all(path.exists() for path in old)
+
+    outcome = engine.run(replacing(tmp_path), Copies(item("a"), item("b")), picture)
+    assert (outcome.status, outcome.added, outcome.removed) == ("ok", 2, 5)
+    assert len(library(pod)) == 2
+    assert not any(path.exists() for path in old)
+    assert stray.exists()
+    assert identify(pod).signature.value == "valid"
+
+    # again, with none of those: even a library of only our tracks can be swapped whole
+    swapped = engine.run(replacing(tmp_path), Copies(item("c")), picture)
+    assert (swapped.status, swapped.added, swapped.removed) == ("ok", 1, 2)
+    assert len(library(pod)) == 1
+
+
+def test_replace_all_never_acts_on_an_empty_or_half_made_selection(tmp_path: Path) -> None:
+    pod = full_volume(tmp_path)
+    before = sv.snapshot(pod)
+    for remote in (Copies(), Copies(item("a", None))):
+        with pytest.raises(engine.SyncError, match="only empty it"):
+            engine.run(replacing(tmp_path, apply=False), remote, picture)
+    half = Copies(item("a"), item("b", None))
+    assert engine.run(replacing(tmp_path, apply=False), half, picture).skipped == 1
+    with pytest.raises(engine.SyncError, match="1 copies are still being made"):
+        engine.run(replacing(tmp_path), half, picture)
+    assert sv.snapshot(pod) == before
+
+
+def test_a_copy_the_server_gave_up_on_does_not_block_replace_all(tmp_path: Path) -> None:
+    full_volume(tmp_path)
+    given_up = replace(item("b", None), copy_failed=True)
+    outcome = engine.run(replacing(tmp_path), Copies(item("a"), given_up), picture)
+    assert (outcome.status, outcome.added, outcome.removed) == ("ok", 1, 5)
+    assert "! Artist - Song b: the server could not make its copy" in outcome.plan
+
+
+def test_replace_all_removes_nothing_when_a_download_fails(tmp_path: Path) -> None:
+    pod = full_volume(tmp_path)
+    old = foreign_files(pod)
+    before = library(pod)
+    outcome = engine.run(replacing(tmp_path), Copies(item("a"), item("b"), bad="b"), picture)
+    assert (outcome.status, outcome.removed) == ("failed", 0)
+    assert library(pod) == before
+    assert all(path.exists() for path in old)
+
+
+def test_a_file_that_cannot_be_deleted_does_not_undo_the_sync(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pod = full_volume(tmp_path)
+
+    def refuse(volume: Path, gone: object) -> None:
+        raise PermissionError("read only")
+
+    monkeypatch.setattr(engine, "_delete_files", refuse)
+    outcome = engine.run(replacing(tmp_path), Copies(item("a")), picture)
+    assert (outcome.status, outcome.added) == ("partial", 1)
+    assert "still on the iPod" in outcome.errors[0]
+    assert len(library(pod)) == 1
+
+
+def test_the_replace_all_dry_run_warns_that_files_are_not_backed_up(tmp_path: Path) -> None:
+    pod = full_volume(tmp_path)
+    out = Out()
+    env = {"XDG_DATA_HOME": str(tmp_path / "data"), "UT_API_KEY": "k", "UT_SERVER_URL": "https://t"}
+    code = cli.main(["sync", str(pod), "--replace-all"], env, deps(out, Copies(item("a"))))
+    assert code == cli.OK
+    assert "dry-run: +1 -5" in out.text
+    assert "warning: --replace-all deletes music files" in out.text
