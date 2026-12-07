@@ -9,6 +9,22 @@ All notable changes to UltimateTunes (server and app share one version). Written
 
 ## [Unreleased]
 
+## [1.0.0-rc.25] - 2026-12-07
+
+Release candidate of 1.0: the iPod sync gets its installer, a nano 7 test and a fix for play counts. The app is unchanged.
+
+### Added
+- `ultimatetunes-ipod`: a one-line install script (`tools/install-ipod.sh`, no root, checks the SHA-256) and the helper as a wheel with its SHA-256 on every release. User guide in docs/ipod-guide.md.
+- CI checks the helper (`ipod/`) on every change.
+
+### Changed
+- `ultimatetunes-ipod` works with Python 3.13 and newer (it was limited to 3.13).
+- Tested on a real nano 7 as well as a nano 6.
+
+### Fixed
+- Server: play counts reported by the helper are now added to the user's plays (they were accepted and dropped).
+- `ultimatetunes-ipod`: it no longer follows redirects (the API key could have gone to another host), caps downloads and answers, keeps its state folder private, and `scan` skips volumes it cannot read.
+
 ## [1.0.0-rc.24] - 2026-12-07
 
 Release candidate of 1.0: first support for syncing an iPod nano 6 or 7 with the server. The server makes iPod copies only when the admin turns that on; the app is unchanged.
