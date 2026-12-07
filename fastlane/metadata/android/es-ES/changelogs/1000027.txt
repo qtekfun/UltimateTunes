@@ -1,0 +1,1 @@
+Corrección del servidor para el iPod. La app en sí no cambia.
