@@ -39,6 +39,9 @@ def test_the_page_lists_only_my_ipods_and_saves_what_they_carry(
             row = conn.execute("SELECT id FROM albums LIMIT 1").fetchone()
         assert row is not None
         album = str(row["id"])
+        # Every album of the library can be chosen, none ticked yet.
+        page = ana.get("/web/ipods").text
+        assert f'name="album" value="{album}">' in page
 
         form = {
             "csrf": ana_csrf,
@@ -58,7 +61,14 @@ def test_the_page_lists_only_my_ipods_and_saves_what_they_carry(
             ("starred", "starred"),
             ("album", album),
         }
-        assert "Saved." in ana.get("/web/ipods?done=saved").text
+        after = ana.get("/web/ipods?done=saved").text
+        assert "Saved." in after
+        assert after.count(f'value="{album}"') == 1  # listed once, ticked
+        assert f'name="album" value="{album}" checked>' in after
+        many = {**form, "album": [f"a{n}" for n in range(201)]}
+        r = ana.post(f"/web/ipods/{mine}/settings", data=many)
+        assert r.status_code == 400
+        assert "at most 200" in r.text
 
         # Another user's device is not found, for both actions.
         r = ana.post(f"/web/ipods/{theirs}/settings", data={**form})

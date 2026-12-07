@@ -270,10 +270,21 @@ def current_listener(request: Request) -> Listener:
     return Listener(user, session, client_ip(request))
 
 
+# The iPod settings form has one field per chosen playlist or album; the page itself refuses more
+# than 200 with a message. The body limit (64 KiB) still bounds the request.
+IPOD_FORM_FIELDS = 1000
+
+
+async def web_form(request: Request) -> FormData:
+    if request.url.path.startswith(f"{PREFIX}/ipods/"):
+        return await request.form(max_files=0, max_fields=IPOD_FORM_FIELDS)
+    return await form_data(request)
+
+
 def posted(
     request: Request,
     listener: Annotated[Listener, Depends(current_listener)],
-    form: Annotated[FormData, Depends(form_data)],
+    form: Annotated[FormData, Depends(web_form)],
 ) -> Posted:
     """A state change: a session, then the CSRF token (checked in that order)."""
     token = form.get(CSRF_FIELD)
