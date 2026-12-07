@@ -9,6 +9,16 @@ All notable changes to UltimateTunes (server and app share one version). Written
 
 ## [Unreleased]
 
+## [1.0.0-rc.26] - 2026-12-07
+
+Release candidate of 1.0: fixes to the iPods page and updated dependencies.
+
+### Fixed
+- Web: the "iPods" page can add albums (it could only remove them), lays out its checkboxes and fields properly, and saves more than a handful of playlists and albums.
+
+### Changed
+- Updated dependencies (server Python packages and build tools, Android build tool).
+
 ## [1.0.0-rc.25] - 2026-12-07
 
 Release candidate of 1.0: the iPod sync gets its installer, a nano 7 test and a fix for play counts. The app is unchanged.
