@@ -9,6 +9,15 @@ All notable changes to UltimateTunes (server and app share one version). Written
 
 ## [Unreleased]
 
+## [1.0.0-rc.24] - 2026-12-07
+
+Release candidate of 1.0: first support for syncing an iPod nano 6 or 7 with the server. The server makes iPod copies only when the admin turns that on; the app is unchanged.
+
+### Added
+- Server: iPod sync API (`/ut/v1/ipod`): devices, a manifest of what each carries, derived AAC copies, and sync reports. The worker makes the copies only with `UT_IPOD_DERIVE_ENABLED=true` (new `ipod_derived` volume in the Compose file, see docs/configuration.md).
+- Web: an "iPods" page, linked from Settings, to choose what each iPod carries.
+- `ipod/`: the `ultimatetunes-ipod` helper (scan, verify, backup, restore, sync with `--apply`), which writes the device library itself, with a verified backup first and play counts reported back. Tested on a real nano 6; the nano 7 is not tested yet.
+
 ## [1.0.0-rc.23] - 2026-12-06
 
 Release candidate of 1.0: a fix for songs that played as their music video, and favourites in the now playing view.
