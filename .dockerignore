@@ -11,5 +11,7 @@
 !server/docker/check_plugin.py
 !server/docker/tools.sh
 !server/docker/yt-dlp-public.key
+!server/docker/ipod_web.py
+!ipod/src/ultimatetunes_ipod
 !contracts/db/migrations
 **/__pycache__

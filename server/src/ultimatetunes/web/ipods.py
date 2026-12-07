@@ -19,7 +19,7 @@ from ultimatetunes.errors import InvalidParameter, TunesError
 from ultimatetunes.ipod.derived import derived_copies
 from ultimatetunes.ipod.repository import SourceRow
 from ultimatetunes.ipod.service import IpodService
-from ultimatetunes.web import backend
+from ultimatetunes.web import backend, ipod_sync
 from ultimatetunes.web.routes import (
     ItemId,
     Listener,
@@ -111,6 +111,7 @@ async def _ipods_page(
         "album_names": await _album_names(request, me, wanted - listed),
         "notice": DONE.get(request.query_params.get("done", "")),
         "gib": GIB,
+        "browser_sync": ipod_sync.available(),
     }
     return page(request, "ipods.html", context, listener=me, status=status, error=error)
 

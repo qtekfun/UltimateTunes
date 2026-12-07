@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from ultimatetunes_ipod.errors import IpodError
-from ultimatetunes_ipod.itunes.artwork_writer import RawImage
+from ultimatetunes_ipod.itunes.artwork_writer import NANO6, NANO7, RawImage
 from ultimatetunes_ipod.safety import layout
 from ultimatetunes_ipod.safety.fs import RealFileSystem
 from ultimatetunes_ipod.safety.identify import identify
@@ -50,6 +50,12 @@ def device(volume: Path) -> dict[str, str]:
         "capacity": info.capacity,
         "deviceKey": identity.device_key(info.guid),
     }
+
+
+def thumbnail_sizes(model: str) -> list[int]:
+    """The sides of the square thumbnails that model keeps, the largest first."""
+    formats = {"nano6": NANO6, "nano7": NANO7}[model].formats
+    return sorted({fmt.width for fmt in formats}, reverse=True)
 
 
 class _Recording(RealFileSystem):
@@ -122,6 +128,7 @@ def plan(shadow: Shadow, manifest_json: str) -> dict[str, Any]:
         "keep": outcome.kept,
         "waiting": outcome.skipped,
         "lines": outcome.plan,
+        "adding": list(outcome.adding),
     }
 
 

@@ -88,6 +88,7 @@ class Outcome:
     plays: int = 0  # tracks with plays found on the device
     errors: list[str] = field(default_factory=list)
     plan: list[str] = field(default_factory=list)
+    adding: tuple[str, ...] = ()  # the server ids of the tracks to add
     backup: Path | None = None
 
 
@@ -218,6 +219,7 @@ def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
         "dry-run",
         kept=diff.keep,
         skipped=diff.skipped,
+        adding=tuple(t.id for t in diff.add),
         plan=[f"+ {t.artist} - {t.title}" for t in diff.add]
         + [f"- {t.artist} - {t.title}" for t in diff.remove]
         + [

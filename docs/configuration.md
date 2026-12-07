@@ -127,6 +127,7 @@ The admin's own guide is [admin-guide.md](admin-guide.md); deployment examples a
 | `UT_PODCAST_BACK_CATALOG_MAX` | `500` | api | Episodes of a show the older ones are fetched up to. |
 | `UT_PODCAST_EXPIRY_INTERVAL_S` | `600` | api | How often downloaded episodes are checked for expiry; `0` turns it off. An episode is freed 7 days after every follower played it, or 90 days after its download, unless someone keeps it. |
 | `UT_IPOD_DERIVED_DIR` | `/data/ipod-derived` | api, worker | Where the derived AAC copies for iPods are kept (`/ut/v1/ipod/tracks/{id}/derived` serves from it; the worker writes there). Never inside the library. |
+| `UT_IPOD_WEB_DIR` | `/app/ipod-web` | api | Pyodide and the sync code that the web page runs to sync an iPod. The image has them; to build the folder by hand: `python server/docker/ipod_web.py DIR ipod/src/ultimatetunes_ipod`. |
 | `UT_IPOD_DERIVE_ENABLED` | `false` | worker | The worker makes the derived AAC copies for iPods when no download waits. Needs the derived volume mounted read-write and `/music` readable. |
 | `UT_IPOD_DERIVED_BUDGET_BYTES` | `10737418240` | api | Disk budget of the derived copies. Above it the api deletes the ones asked for longest ago. |
 | `UT_IPOD_DERIVED_MIN_AGE_S` | `3600` | api | A derived copy used more recently than this is never evicted. |

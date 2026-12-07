@@ -299,6 +299,76 @@ ES: dict[str, str] = {
     "Save": "Guardar",
     "Remove this iPod": "Quitar este iPod",
     "No iPods yet.": "Todavía no hay iPods.",
+    "The last sync of this iPod did not finish. Put the previous library back, then choose it"
+    " again.": (
+        "La última sincronización de este iPod no terminó. Repón la biblioteca anterior y"
+        " vuelve a elegirlo."
+    ),
+    "This removes more songs than it keeps. Continue? Songs to remove:": (
+        "Esto borra más canciones de las que mantiene. ¿Continuar? Canciones a borrar:"
+    ),
+    "Sync from this browser": "Sincronizar desde este navegador",
+    "Plug in the iPod, press the button and choose its drive. Nothing is installed.": (
+        "Conecta el iPod, pulsa el botón y elige su unidad. No se instala nada."
+    ),
+    "Leave only what is chosen here (removes every other song from the iPod)": (
+        "Dejar solo lo elegido aquí (borra del iPod todas las demás canciones)"
+    ),
+    "Choose the iPod…": "Elegir el iPod…",
+    "To add:": "Se añaden:",
+    "To remove:": "Se borran:",
+    "Kept:": "Se mantienen:",
+    "Waiting for a copy:": "Esperando copia:",
+    "See the list": "Ver la lista",
+    "Sync now": "Sincronizar ahora",
+    "Put the previous library back": "Reponer la biblioteca anterior",
+    "A new iPod appears below after you choose it. Tick what it carries, save, and choose it "
+    "again.": (
+        "Un iPod nuevo aparece debajo después de elegirlo. Marca lo que quieres que lleve, "
+        "guarda y vuelve a elegirlo."
+    ),
+    "Loading the sync engine (the first time takes a while)…": (
+        "Cargando el motor de sincronización (la primera vez tarda un poco)…"
+    ),
+    "Reading the iPod…": "Leyendo el iPod…",
+    "Check the changes and press “Sync now”.": "Revisa los cambios y pulsa «Sincronizar ahora».",
+    "Some copies are still being made. Choose the iPod again in a few minutes.": (
+        "Todavía se están generando copias. Vuelve a elegir el iPod en unos minutos."
+    ),
+    "Preparing covers": "Preparando carátulas",
+    "Preparing the new library": "Preparando la nueva biblioteca",
+    "Taking songs off the library": "Quitando canciones de la biblioteca",
+    "Checking the new library": "Comprobando la nueva biblioteca",
+    "Keeping a copy of the library…": "Guardando una copia de la biblioteca…",
+    "Copying songs, do not unplug the iPod": "Copiando canciones, no desconectes el iPod",
+    "Writing the library, do not unplug the iPod": (
+        "Escribiendo la biblioteca, no desconectes el iPod"
+    ),
+    "Removing old songs, do not unplug the iPod": (
+        "Borrando canciones antiguas, no desconectes el iPod"
+    ),
+    "Putting the old library back, do not unplug the iPod": (
+        "Reponiendo la biblioteca anterior, no desconectes el iPod"
+    ),
+    "Done. Eject the iPod before unplugging it.": "Listo. Expulsa el iPod antes de desconectarlo.",
+    "The previous library is back. Eject the iPod before unplugging it.": (
+        "La biblioteca anterior está repuesta. Expulsa el iPod antes de desconectarlo."
+    ),
+    "The sync stopped:": "La sincronización se ha parado:",
+    "This browser cannot write to a drive. Use Chrome, Chromium, Brave or Edge on a computer.": (
+        "Este navegador no puede escribir en una unidad. Usa Chrome, Chromium, Brave o Edge en "
+        "un ordenador."
+    ),
+    "That folder is not an iPod: choose the iPod's drive itself.": (
+        "Esa carpeta no es un iPod: elige la propia unidad del iPod."
+    ),
+    "The sync engine could not start.": "El motor de sincronización no ha podido arrancar.",
+    "The server did not answer as expected": "El servidor no ha respondido como debía",
+    "A downloaded song did not match.": "Una canción descargada no coincide.",
+    "A file was not written correctly.": "Un fichero no se ha escrito bien.",
+    "There is no copy of this iPod's library in this browser.": (
+        "No hay copia de la biblioteca de este iPod en este navegador."
+    ),
     "ok": "correcta",
     "partial": "parcial",
     "failed": "fallida",

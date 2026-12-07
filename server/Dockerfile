@@ -50,6 +50,13 @@ RUN apt-get update \
 COPY server/docker/fetch.py server/docker/check_plugin.py server/docker/tools.sh server/docker/yt-dlp-public.key /tools/
 RUN sh /tools/tools.sh
 
+# What the web page needs to sync an iPod from the browser: the pinned Pyodide release (MPL-2.0,
+# checked against its SHA-256) and our sync package (server/docker/ipod_web.py).
+FROM python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 AS ipod-web
+COPY server/docker/fetch.py server/docker/ipod_web.py /tools/
+COPY ipod/src/ultimatetunes_ipod /src/ultimatetunes_ipod
+RUN python -I /tools/ipod_web.py /out /src/ultimatetunes_ipod
+
 FROM python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90
 # ffmpeg: ReplayGain and the M4A faststart remux (T09). gpgv: yt-dlp update signatures (T08).
 # pip is not needed at runtime (the venv is complete) and carries its own vendored libraries.
@@ -70,6 +77,7 @@ COPY --from=tools /out/ytdlp-seed/ /opt/ytdlp-seed/
 COPY --from=tools /out/ytdlp-plugins/ /opt/ytdlp-plugins/
 COPY --from=build /app/.venv /app/.venv
 COPY contracts/db/migrations /app/migrations
+COPY --from=ipod-web /out/ /app/ipod-web/
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

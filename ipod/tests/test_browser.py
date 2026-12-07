@@ -56,6 +56,7 @@ def test_the_plan_changes_nothing(tmp_path: Path) -> None:
     planned = browser.plan(shadow(tmp_path, replace_all=True), manifest("a", waiting=("b",)))
     assert (planned["add"], planned["remove"], planned["keep"], planned["waiting"]) == (1, 5, 0, 1)
     assert planned["lines"][0] == "+  - Song a"
+    assert planned["adding"] == ["a"]
     assert library(pod) == before
 
 
@@ -133,3 +134,8 @@ def test_a_sync_the_engine_rejects_is_an_error_not_a_to_do_list(
     monkeypatch.setattr(engine, "_verify", refuse)
     with pytest.raises(IpodError, match="not sound"):
         browser.build(shadow(tmp_path), manifest("a"), covers)
+
+
+def test_the_page_asks_which_thumbnails_to_draw() -> None:
+    assert browser.thumbnail_sizes("nano6") == [240, 88, 58, 50]
+    assert browser.thumbnail_sizes("nano7") == [240, 58, 57, 50]

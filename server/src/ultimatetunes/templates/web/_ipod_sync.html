@@ -1,0 +1,48 @@
+{# SPDX-FileCopyrightText: 2026 UltimateTunes contributors #}
+{# SPDX-License-Identifier: GPL-3.0-or-later #}
+{# The browser sync of an iPod (static/web/ipod-sync.js). The hidden spans are its messages. #}
+<section class="card ipod-sync" data-ipod-sync data-csrf="{{ csrf }}" aria-labelledby="h-ipod-sync">
+  <h2 id="h-ipod-sync">{{ _("Sync from this browser") }}</h2>
+  <p class="muted">{{ _("Plug in the iPod, press the button and choose its drive. Nothing is installed.") }}</p>
+  <p class="muted">{{ _("A new iPod appears below after you choose it. Tick what it carries, save, and choose it again.") }}</p>
+  <label class="choice"><input type="checkbox" data-replace-all> {{ _("Leave only what is chosen here (removes every other song from the iPod)") }}</label>
+  <button class="primary" type="button" data-action="choose">{{ _("Choose the iPod…") }}</button>
+  <p data-status role="status" aria-live="polite"></p>
+  <progress data-progress hidden></progress>
+  <div data-summary hidden>
+    <p>{{ _("To add:") }} <strong data-added></strong> · {{ _("To remove:") }} <strong data-removed></strong> · {{ _("Kept:") }} <strong data-kept></strong> · {{ _("Waiting for a copy:") }} <strong data-waiting></strong></p>
+    <details><summary>{{ _("See the list") }}</summary><pre data-lines></pre></details>
+    <button class="primary" type="button" data-action="apply" data-apply>{{ _("Sync now") }}</button>
+  </div>
+  <button class="secondary" type="button" data-action="restore" data-restore hidden>{{ _("Put the previous library back") }}</button>
+  <div hidden>
+    <span data-message="loading">{{ _("Loading the sync engine (the first time takes a while)…") }}</span>
+    <span data-message="reading">{{ _("Reading the iPod…") }}</span>
+    <span data-message="ready">{{ _("Check the changes and press “Sync now”.") }}</span>
+    <span data-message="wait">{{ _("Some copies are still being made. Choose the iPod again in a few minutes.") }}</span>
+    <span data-message="covers">{{ _("Preparing covers") }}</span>
+    <span data-message="preparing the new library">{{ _("Preparing the new library") }}</span>
+    <span data-message="taking tracks off the library">{{ _("Taking songs off the library") }}</span>
+    <span data-message="backing up the iPod library">{{ _("Preparing the new library") }}</span>
+    <span data-message="downloading">{{ _("Preparing the new library") }}</span>
+    <span data-message="writing to the iPod, do not unplug it">{{ _("Preparing the new library") }}</span>
+    <span data-message="checking the iPod">{{ _("Checking the new library") }}</span>
+    <span data-message="backing-up">{{ _("Keeping a copy of the library…") }}</span>
+    <span data-message="copying">{{ _("Copying songs, do not unplug the iPod") }}</span>
+    <span data-message="writing">{{ _("Writing the library, do not unplug the iPod") }}</span>
+    <span data-message="removing">{{ _("Removing old songs, do not unplug the iPod") }}</span>
+    <span data-message="restoring">{{ _("Putting the old library back, do not unplug the iPod") }}</span>
+    <span data-message="done">{{ _("Done. Eject the iPod before unplugging it.") }}</span>
+    <span data-message="restored">{{ _("The previous library is back. Eject the iPod before unplugging it.") }}</span>
+    <span data-message="failed">{{ _("The sync stopped:") }}</span>
+    <span data-message="unsupported">{{ _("This browser cannot write to a drive. Use Chrome, Chromium, Brave or Edge on a computer.") }}</span>
+    <span data-message="not-ipod">{{ _("That folder is not an iPod: choose the iPod's drive itself.") }}</span>
+    <span data-message="no-engine">{{ _("The sync engine could not start.") }}</span>
+    <span data-message="server">{{ _("The server did not answer as expected") }}</span>
+    <span data-message="bad-download">{{ _("A downloaded song did not match.") }}</span>
+    <span data-message="bad-write">{{ _("A file was not written correctly.") }}</span>
+    <span data-message="shrink">{{ _("This removes more songs than it keeps. Continue? Songs to remove:") }}</span>
+    <span data-message="interrupted">{{ _("The last sync of this iPod did not finish. Put the previous library back, then choose it again.") }}</span>
+    <span data-message="no-backup">{{ _("There is no copy of this iPod's library in this browser.") }}</span>
+  </div>
+</section>

@@ -21,3 +21,6 @@ class IpodSettings(AreaSettings):
     # The worker makes derived copies only when told to (it needs the derived volume
     # mounted read-write and `/music` readable). Off by default.
     ipod_derive_enabled: bool = False
+    # Pyodide and the sync code the web page runs to sync an iPod from the browser, as built
+    # by `server/docker/ipod_web.py`. The image has them; without them the page says so.
+    ipod_web_dir: Path = Path("/app/ipod-web")

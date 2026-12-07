@@ -69,6 +69,23 @@ file `ultimatetunes_ipod-<version>-py3-none-any.whl` and its `.sha256` on the
 [releases page](https://github.com/qtekfun/UltimateTunes/releases): `pipx install ./ultimatetunes_ipod-*.whl`.
 The helper has no dependency besides Python.
 
+## From the browser, with nothing installed
+
+On a computer with Chrome, Chromium, Brave or Edge, sections 2 and 3 are not needed. Open
+**Settings → iPods** in the web player (over `https`), plug the iPod in and press **Choose the
+iPod…**; pick the drive itself (the folder that holds `iPod_Control`) and allow the page to write
+to it. The first time, the iPod appears in the list below: tick what it carries, save, and choose
+it again.
+
+The page shows what will be added and removed; **Sync now** does it. Keep the tab open and the
+iPod plugged in until it says it is done, then eject it from the desktop. **Leave only what is
+chosen here** is the page's `--replace-all` (see below), and it asks before removing more songs
+than it keeps.
+
+A copy of the library files is kept in the browser while it writes. If a sync is cut short (cable
+pulled, tab closed), choose the same iPod again in the same browser and the page offers to put the
+previous library back. Firefox and Safari cannot write to a drive: use the helper.
+
 ## 4. Choose what goes on the iPod
 
 Plug the iPod in and let the desktop mount it. Then run the helper once, which also introduces the

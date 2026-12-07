@@ -84,10 +84,15 @@ async def list_devices(request: Request, principal: Caller) -> dict[str, object]
     return {"devices": devices}
 
 
+async def read_registration(request: Request) -> Registration:
+    """The body of a registration, checked; shared with the web page's own route."""
+    body = await _body(request, _Registration)
+    return Registration(body.name.strip(), body.model, body.device_key)
+
+
 @router.post("/devices")
 async def register_device(request: Request, principal: Caller) -> JSONResponse:
-    body = await _body(request, _Registration)
-    registration = Registration(body.name.strip(), body.model, body.device_key)
+    registration = await read_registration(request)
     device, created = await run_in_threadpool(
         _service(request).register, principal.user_id, registration
     )
@@ -132,12 +137,12 @@ async def manifest(request: Request, principal: Caller, device_id: DeviceId) -> 
     return JSONResponse(built.body, headers=headers)
 
 
-@router.post("/devices/{device_id}/reports", status_code=204)
-async def report_sync(request: Request, principal: Caller, device_id: DeviceId) -> Response:
+async def read_report(request: Request) -> Report:
+    """The body of a sync report, checked; shared with the web page's own route."""
     body = await _body(request, _Report)
     if body.finished_at < body.started_at:
         raise InvalidParameter("Invalid: finishedAt is before startedAt")
-    report = Report(
+    return Report(
         started_at=format_ts(body.started_at),
         finished_at=format_ts(body.finished_at),
         status=body.status,
@@ -153,6 +158,11 @@ async def report_sync(request: Request, principal: Caller, device_id: DeviceId) 
             for p in body.plays
         ),
     )
+
+
+@router.post("/devices/{device_id}/reports", status_code=204)
+async def report_sync(request: Request, principal: Caller, device_id: DeviceId) -> Response:
+    report = await read_report(request)
     await run_in_threadpool(_service(request).report, principal.user_id, device_id, report)
     return Response(status_code=204)
 
