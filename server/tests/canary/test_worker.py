@@ -4,12 +4,13 @@
 the fake downloader: scheduled runs, the admin's "run the canary now", the result stored once
 in `canary_runs`, and the downloaded file never kept. No network, no real download."""
 
+import inspect
 import json
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import pytest
@@ -27,8 +28,9 @@ from ultimatetunes.errors import WorkerErrorCode
 from ultimatetunes.settings import Settings
 from ultimatetunes.worker.archiver import PendingArchiver
 from ultimatetunes.worker.client import ApiUnavailableError, HttpWorkerApi
+from ultimatetunes.worker.derived import DerivedWorker
 from ultimatetunes.worker.fake import FakeDownloader
-from ultimatetunes.worker.loop import Worker
+from ultimatetunes.worker.loop import Worker, build_worker
 from ultimatetunes.worker.settings import WorkerSettings
 
 pytestmark = pytest.mark.anyio
@@ -233,6 +235,34 @@ def test_the_production_factory_wraps_the_t08_worker(settings: Settings, tmp_pat
     assert isinstance(worker, Worker)
     assert isinstance(worker.downloader, FakeDownloader)
     assert worker.video_id == FAKE_VIDEO_ID
+
+
+def test_the_production_worker_keeps_the_ipod_copies(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The `worker` command runs this factory: the wrapper once dropped the derived-copy pass,
+    so no iPod copy was ever made on a real server."""
+    monkeypatch.setenv("UT_IPOD_DERIVE_ENABLED", "true")
+    monkeypatch.setenv("UT_IPOD_DERIVED_DIR", str(tmp_path / "derived"))
+    worker = build_canary_worker(
+        settings.model_copy(update={"worker_token": SecretStr(TOKEN)}),
+        WorkerSettings(),
+        httpx.AsyncClient(base_url="http://api"),
+    )
+    assert worker.derived is not None
+
+
+def test_wrapping_a_worker_keeps_every_one_of_its_collaborators(settings: Settings) -> None:
+    inner = build_worker(
+        settings.model_copy(update={"worker_token": SecretStr(TOKEN)}),
+        WorkerSettings(),
+        httpx.AsyncClient(base_url="http://api"),
+    )
+    inner.derived = cast(DerivedWorker, object())
+    wrapped = CanaryWorker.wrap(inner, CanarySettings(), CanaryState(Path("unused")), "x" * 11)
+    for name in inspect.signature(Worker.__init__).parameters:
+        if name != "self":
+            assert getattr(wrapped, name) is getattr(inner, name), name
 
 
 async def test_the_canary_downloads_with_the_cookies_the_admin_stored(

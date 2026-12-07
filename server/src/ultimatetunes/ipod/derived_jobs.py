@@ -32,7 +32,7 @@ from ultimatetunes.ipod.derived_core.state import CopyState
 log = logging.getLogger(__name__)
 
 _CHUNK = 1024 * 1024
-_SCAN = 50  # rows looked at per claim
+_SCAN = 50  # rows read at a time while looking for one to claim
 
 
 @dataclass(frozen=True)
@@ -76,12 +76,13 @@ def _sha256(path: Path) -> str:
 
 
 class _Queries(Repository):
-    def waiting(self) -> list[_Waiting]:
+    def waiting(self, offset: int) -> list[_Waiting]:
         return self.all(
             _Waiting,
             "SELECT track_id, source_sha256, state, failure FROM ipod_derived"
-            " WHERE state IN ('pending', 'failed') ORDER BY created_at, track_id LIMIT ?",
-            (_SCAN,),
+            " WHERE state IN ('pending', 'failed') ORDER BY created_at, track_id, source_sha256"
+            " LIMIT ? OFFSET ?",
+            (_SCAN, offset),
         )
 
     def source(self, track_id: str) -> _Source | None:
@@ -115,16 +116,22 @@ class DerivedJobs:
 
     def claim_next(self, worker_id: str, lease_s: int) -> ClaimedCopy | None:
         now = self._clock.now()
-        with self._db.read() as conn:
-            waiting = _Queries(conn).waiting()
-        for row in waiting:
-            copy = state.decode_meta(CopyState(row.state), row.failure)
-            if not state.can_claim(copy, now):
-                continue
-            claimed = self._claim(row, worker_id, lease_s)
-            if claimed is not None:
-                return claimed
-        return None
+        offset = 0
+        while True:
+            with self._db.read() as conn:
+                waiting = _Queries(conn).waiting(offset)
+            for row in waiting:
+                copy = state.decode_meta(CopyState(row.state), row.failure)
+                if not state.can_claim(copy, now):
+                    continue
+                claimed = self._claim(row, worker_id, lease_s)
+                if claimed is not None:
+                    return claimed
+            # Rows that cannot be claimed (failed for good, backing off, no file yet) stay in
+            # the list: look past them, or enough of them would stop every other copy.
+            if len(waiting) < _SCAN:
+                return None
+            offset += _SCAN
 
     def _claim(self, row: _Waiting, worker_id: str, lease_s: int) -> ClaimedCopy | None:
         with self._db.read() as conn:
