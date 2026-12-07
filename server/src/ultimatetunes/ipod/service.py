@@ -29,7 +29,7 @@ class Registration:
 
 @dataclass(frozen=True)
 class Play:
-    """A play count read from the device. Validated and accepted, not merged yet (PLAN T65)."""
+    """A play count read from the device, merged into the user's stats by `IpodService.report`."""
 
     track_id: str
     count: int
@@ -214,7 +214,17 @@ class IpodService:
                 errors_json=json.dumps(list(report.errors)),
                 now=now,
             )
-        # `report.plays` is accepted and ignored until the play counts are merged (PLAN T65).
+            for play in report.plays:
+                # A device clock can be wrong: never later than now. No time, it was just now.
+                played_at = min(play.last_played_at or now, now)
+                repo.merge_plays(
+                    user_id=user_id,
+                    track_id=play.track_id,
+                    count=play.count,
+                    played_at=played_at,
+                    client=f"ipod:{device_id}"[:64],
+                    history_id=new_id(self._clock),
+                )
 
 
 def _track_json(track: TrackRow, status: DerivedStatus) -> Obj:

@@ -21,6 +21,8 @@ from ultimatetunes_ipod.errors import IpodError
 
 _CHUNK = 1024 * 1024
 _TIMEOUT_S = 60.0
+_MAX_JSON = 32 * 1024 * 1024  # a manifest of tens of thousands of tracks is a few MiB
+_MAX_INT = 2**31 - 1  # every number the device library stores fits a signed 32-bit field
 
 
 class ServerError(IpodError):
@@ -68,9 +70,20 @@ class Response(Protocol):
 Opener = Callable[[urllib.request.Request, float], Response]
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuses every redirect: urllib would resend the `X-Api-Key` header to wherever it points
+    (another host, or plain http), and the server's API never redirects."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> urllib.request.Request | None:
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def _open(request: urllib.request.Request, timeout: float) -> Response:
     # The scheme is checked in `Server.__init__`; the API key goes only to that server.
-    return urllib.request.urlopen(request, timeout=timeout)  # type: ignore[no-any-return]  # noqa: S310  # nosec B310
+    return _OPENER.open(request, timeout=timeout)  # type: ignore[no-any-return]  # nosec B310
 
 
 def _text(value: Any) -> str:
@@ -78,7 +91,8 @@ def _text(value: Any) -> str:
 
 
 def _number(value: Any) -> int:
-    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+    ok = isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= _MAX_INT
+    return int(value) if ok else 0
 
 
 def parse_track(raw: dict[str, Any]) -> ManifestTrack:
@@ -132,7 +146,9 @@ class Server:
 
     def _json(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
         with self._request(method, path, body) as response:
-            raw = response.read()
+            raw = response.read(_MAX_JSON + 1)
+        if len(raw) > _MAX_JSON:
+            raise ServerError("the server's answer is too large")
         try:
             return json.loads(raw)
         except ValueError as exc:
@@ -165,8 +181,10 @@ class Server:
         total = 0
         with self._request("GET", path) as response, dest.open("wb") as out:
             while chunk := response.read(_CHUNK):
-                digest.update(chunk)
                 total += len(chunk)
+                if total > size:  # more than the manifest promised: stop, do not fill the disk
+                    break
+                digest.update(chunk)
                 out.write(chunk)
         if total != size or digest.hexdigest() != sha256:
             dest.unlink(missing_ok=True)

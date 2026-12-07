@@ -30,6 +30,7 @@ from ultimatetunes_ipod.sync.server import ManifestTrack
 FILE = "Play Counts"
 PENDING = "pending-plays.json"
 MAX_REPORTED = 5000
+MAX_COUNT = 100_000  # the server refuses more per entry (contracts/openapi/ut-v1.yaml)
 _MAGIC = b"mhdp"
 _MIN_HEADER = 0x10
 _MIN_ENTRY = 8
@@ -104,7 +105,7 @@ def to_report(plays: dict[str, Play]) -> tuple[list[dict[str, object]], dict[str
     out: list[dict[str, object]] = []
     for key in keys[:MAX_REPORTED]:
         play = plays[key]
-        entry: dict[str, object] = {"trackId": key, "count": play.count}
+        entry: dict[str, object] = {"trackId": key, "count": min(play.count, MAX_COUNT)}
         if play.last:
             when = _EPOCH + timedelta(seconds=play.last)
             entry["lastPlayedAt"] = when.strftime("%Y-%m-%dT%H:%M:%SZ")

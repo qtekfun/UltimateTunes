@@ -155,6 +155,43 @@ class IpodRepository(Repository):
             (device_id,),
         )
 
+    def merge_plays(  # noqa: PLR0913 - one play
+        self,
+        *,
+        user_id: str,
+        track_id: str,
+        count: int,
+        played_at: str,
+        client: str,
+        history_id: str,
+    ) -> bool:
+        """Add `count` plays of a track last heard at `played_at`, like a played scrobble does
+        (`play_history` row, `user_track_stats`). False when the track is not in the library or
+        this exact play was already merged (a replayed report), so nothing counts twice."""
+        known = self.conn.execute("SELECT 1 FROM tracks WHERE id = ?", (track_id,)).fetchone()
+        seen = self.conn.execute(
+            "SELECT 1 FROM play_history WHERE user_id = ? AND track_id = ? AND played_at = ?"
+            " AND client = ?",
+            (user_id, track_id, played_at, client),
+        ).fetchone()
+        if known is None or seen is not None:
+            return False
+        self.run(
+            "INSERT INTO play_history (id, user_id, track_id, played_at, submission, client)"
+            " VALUES (?, ?, ?, ?, 1, ?)",
+            (history_id, user_id, track_id, played_at, client),
+        )
+        self.run(
+            "INSERT INTO user_track_stats (user_id, track_id, play_count, last_played_at)"
+            " VALUES (?, ?, ?, ?) ON CONFLICT (user_id, track_id) DO UPDATE SET"
+            " play_count = user_track_stats.play_count + excluded.play_count,"
+            " last_played_at = CASE WHEN user_track_stats.last_played_at IS NULL"
+            " OR user_track_stats.last_played_at < excluded.last_played_at"
+            " THEN excluded.last_played_at ELSE user_track_stats.last_played_at END",
+            (user_id, track_id, count, played_at),
+        )
+        return True
+
     def insert_report(  # noqa: PLR0913 - one row
         self,
         *,

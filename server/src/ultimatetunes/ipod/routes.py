@@ -24,6 +24,7 @@ router = APIRouter(prefix="/ut/v1/ipod")
 
 Caller = Annotated[Principal, Depends(current_principal)]
 DeviceId = Annotated[str, Path(max_length=80)]
+MAX_PLAY_COUNT = 100_000  # what one device can play between two syncs, with room to spare
 Status = Literal["ok", "partial", "failed", "cancelled"]
 
 
@@ -50,7 +51,7 @@ class _Settings(_Body):
 
 class _Play(_Body):
     track_id: str = Field(alias="trackId", min_length=1, max_length=80)
-    count: int = Field(ge=1)
+    count: int = Field(ge=1, le=MAX_PLAY_COUNT)
     last_played_at: AwareDatetime | None = Field(default=None, alias="lastPlayedAt")
 
 
