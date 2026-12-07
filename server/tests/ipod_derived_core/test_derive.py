@@ -354,17 +354,20 @@ async def test_the_users_own_files_are_copied_even_with_a_picture_inside(
     ffmpeg = shutil.which("ffmpeg") or ""
     src = settings.roots.library / f"own.{suffix}"
     quiet = [ffmpeg, "-nostdin", "-loglevel", "error"]
-    made = await run_process(
+    sound = settings.roots.library / f"sound.{suffix}"
+    picture = settings.roots.library / "inside.jpg"
+    # Three steps, as such a file is made: ffmpeg before 9 writes almost no audio when it is
+    # asked for the sound and the picture at once.
+    for command in (
+        [*quiet, "-f", "lavfi", "-i", "sine=frequency=440:duration=3", str(sound)],
+        [*quiet, "-f", "lavfi", "-i", "color=red:s=300x300", "-frames:v", "1", str(picture)],
         [
             *quiet,
-            *("-f", "lavfi", "-i", "sine=frequency=440:duration=1"),
-            *("-f", "lavfi", "-i", "color=red:s=300x300:d=1"),
-            *("-map", "0:a", "-map", "1:v", "-frames:v", "1", "-c:v", "mjpeg"),
-            *("-disposition:v", "attached_pic", str(src)),
+            *("-i", str(sound), "-i", str(picture), "-map", "0:a", "-map", "1:v"),
+            *("-c", "copy", "-disposition:v", "attached_pic", str(src)),
         ],
-        30,
-    )
-    assert made.returncode == 0
+    ):
+        assert (await run_process(command, 30)).returncode == 0
     real = DeriveSettings(
         settings.roots,
         ffmpeg=Path(ffmpeg),
@@ -374,3 +377,5 @@ async def test_the_users_own_files_are_copied_even_with_a_picture_inside(
     job = DeriveJob(f"own-{suffix}", sha, src, Tags(title="Own"), None)
     result = await derive(job, run_process, clock, real)
     assert (settings.roots.derived / result.path).stat().st_size > 0
+    assert result.duration_ms is not None
+    assert abs(result.duration_ms - 3000) < 200  # the whole song, not a stump
