@@ -100,6 +100,19 @@ def test_a_track_that_is_not_ready_waits(
     assert rows(services) == [(track(6), "")]
 
 
+def test_copies_that_cannot_be_made_do_not_hold_back_the_rest(
+    jobs: DerivedJobs, services: Services, clock: FakeClock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(derived_jobs, "_SCAN", 1)
+    request(services, clock, 6)  # no file yet: it stays at the head of the list
+    clock.advance(1)
+    request(services, clock, 1)
+    job = jobs.claim_next(ME, LEASE)
+    assert job is not None
+    assert job.track_id == track(1)
+    assert jobs.claim_next(ME, LEASE) is None  # and the walk ends
+
+
 def test_an_unreadable_source_waits(
     jobs: DerivedJobs, services: Services, clock: FakeClock, music: Path
 ) -> None:
