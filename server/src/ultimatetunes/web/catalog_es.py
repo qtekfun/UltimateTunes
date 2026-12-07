@@ -355,9 +355,20 @@ ES: dict[str, str] = {
         "La biblioteca anterior está repuesta. Expulsa el iPod antes de desconectarlo."
     ),
     "The sync stopped:": "La sincronización se ha parado:",
-    "This browser cannot write to a drive. Use Chrome, Chromium, Brave or Edge on a computer.": (
-        "Este navegador no puede escribir en una unidad. Usa Chrome, Chromium, Brave o Edge en "
-        "un ordenador."
+    "This browser cannot write to a drive. Use Chrome, Chromium or Edge on a computer (in Brave,"
+    " turn on brave://flags/#file-system-access-api).": (
+        "Este navegador no puede escribir en una unidad. Usa Chrome, Chromium o Edge en un"
+        " ordenador (en Brave, activa brave://flags/#file-system-access-api)."
+    ),
+    "The iPod is full.": "El iPod está lleno.",
+    "Nothing is chosen for this iPod yet: tick what it carries below, save, and choose it again.": (
+        "Este iPod aún no tiene nada elegido: marca abajo lo que quieres que lleve, guarda y"
+        " vuelve a elegirlo."
+    ),
+    "Done, but the server could not be told. It is sent when you choose this iPod again. Eject it"
+    " before unplugging it.": (
+        "Listo, pero no se ha podido avisar al servidor. Se enviará cuando vuelvas a elegir este"
+        " iPod. Expúlsalo antes de desconectarlo."
     ),
     "That folder is not an iPod: choose the iPod's drive itself.": (
         "Esa carpeta no es un iPod: elige la propia unidad del iPod."

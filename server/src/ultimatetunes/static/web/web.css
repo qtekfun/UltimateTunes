@@ -276,6 +276,10 @@ legend { font-weight: 600; margin-bottom: 0.4rem; padding: 0; }
 }
 .card .stack + .inline-form { margin: 0.75rem 0 0; }
 .ipod-sync { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; }
+.ipod-sync [hidden] { display: none; }
+.ipod-sync h2, .ipod-sync p, .ipod-sync pre { margin: 0; }
+.ipod-sync [data-status]:empty { display: none; }
+.ipod-sync [data-summary] { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
 .ipod-sync progress { width: 100%; }
 .ipod-sync pre { max-height: 16rem; overflow: auto; font-size: 0.85rem; }
 .albums-pick { width: 100%; }

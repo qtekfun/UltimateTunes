@@ -71,7 +71,8 @@ The helper has no dependency besides Python.
 
 ## From the browser, with nothing installed
 
-On a computer with Chrome, Chromium, Brave or Edge, sections 2 and 3 are not needed. Open
+On a computer with Chrome, Chromium or Edge, sections 2 and 3 are not needed. Brave has folder
+access turned off: enable `brave://flags/#file-system-access-api` first. Open
 **Settings → iPods** in the web player (over `https`), plug the iPod in and press **Choose the
 iPod…**; pick the drive itself (the folder that holds `iPod_Control`) and allow the page to write
 to it. The first time, the iPod appears in the list below: tick what it carries, save, and choose

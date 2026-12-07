@@ -16,18 +16,38 @@
   let sequence = 0;
   let current = null; // the chosen iPod, from "choose" until the next one
   let busy = false;
+  let csrf = "";
 
   const panel = () => document.querySelector("[data-ipod-sync]");
   const part = (name) => panel() && panel().querySelector(`[data-${name}]`);
 
+  // The user may browse elsewhere while it syncs (the music keeps playing), so the panel and its
+  // parts can be gone: texts are remembered, and every change to the page is optional.
+  const texts = new Map();
+
+  function show(name, visible) {
+    const found = part(name);
+    if (found) found.hidden = !visible;
+  }
+
+  function write(name, text) {
+    const found = part(name);
+    if (found) found.textContent = text;
+  }
+
   function message(key) {
     const found = panel() && panel().querySelector(`[data-message="${key}"]`);
-    return found ? found.textContent : key;
+    if (found) texts.set(key, found.textContent);
+    return texts.get(key) || key;
   }
 
   function say(text) {
     const status = part("status");
     if (status) status.textContent = text;
+  }
+
+  function rememberTexts() {
+    panel().querySelectorAll("[data-message]").forEach((found) => message(found.dataset.message));
   }
 
   function count(stage, done, total) {
@@ -75,12 +95,53 @@
     if (body !== undefined) {
       options.method = "POST";
       options.headers["Content-Type"] = "application/json";
-      options.headers["X-CSRF-Token"] = panel().dataset.csrf;
+      options.headers["X-CSRF-Token"] = csrf;
       options.body = JSON.stringify(body);
     }
     const response = await fetch(url, options);
-    if (!response.ok) throw new Error(`${message("server")} (${response.status})`);
+    if (!response.ok) {
+      const error = new Error(`${message("server")} (${response.status})`);
+      error.status = response.status;
+      throw error;
+    }
     return response;
+  }
+
+  // A report carries the play counts the sync took off the iPod, so it is kept until the server
+  // has it. Sending one twice changes nothing.
+  const reportsKey = (device) => `ut-ipod-reports-${device}`;
+
+  async function sendReports(device) {
+    const kept = JSON.parse(localStorage.getItem(reportsKey(device)) || "[]");
+    while (kept.length) {
+      try {
+        await server(`/web/ipods/sync/devices/${encodeURIComponent(device)}/report`, kept[0]);
+      } catch (error) {
+        if (error.status !== 400) break; // not reachable now: try again next time
+      }
+      kept.shift();
+      localStorage.setItem(reportsKey(device), JSON.stringify(kept));
+    }
+    return kept.length === 0;
+  }
+
+  function keepReport(device, report) {
+    const kept = JSON.parse(localStorage.getItem(reportsKey(device)) || "[]");
+    localStorage.setItem(reportsKey(device), JSON.stringify([...kept, report]));
+  }
+
+  // The list of iPods under the panel is made by the server: fetch it again after a change.
+  async function refreshList() {
+    const response = await fetch("/web/ipods", { credentials: "same-origin" });
+    if (!response.ok) return;
+    const fresh = new DOMParser()
+      .parseFromString(await response.text(), "text/html")
+      .querySelector("[data-ipod-list]");
+    const old = document.querySelector("[data-ipod-list]");
+    if (!fresh || !old) return;
+    const list = document.adoptNode(fresh);
+    old.replaceWith(list);
+    if (window.htmx) window.htmx.process(list);
   }
 
   const manifestOf = async (device) =>
@@ -166,19 +227,25 @@
   }
 
   async function compare() {
+    const replaceAll = part("replace-all").checked; // before waiting: the page may change
     const manifest = await manifestOf(current.device);
-    const replaceAll = part("replace-all").checked;
+    // A new iPod, or one with nothing ticked: there is nothing to offer, least of all a removal.
+    if (!JSON.parse(manifest).tracks.length) {
+      current.plan = null;
+      show("summary", false);
+      say(message("nothing"));
+      return;
+    }
     const plan = await ask("plan", { manifest, replaceAll });
     current.plan = plan;
-    part("added").textContent = plan.add;
-    part("removed").textContent = plan.remove;
-    part("kept").textContent = plan.keep;
-    part("waiting").textContent = plan.waiting;
-    part("lines").textContent = plan.lines.join("\n");
-    part("summary").hidden = false;
-    const blocked = replaceAll && plan.waiting > 0;
-    part("apply").disabled = blocked;
-    say(message(blocked ? "wait" : "ready"));
+    write("added", plan.add);
+    write("removed", plan.remove);
+    write("kept", plan.keep);
+    write("waiting", plan.waiting);
+    write("lines", plan.lines.join("\n"));
+    show("summary", true);
+    const waiting = plan.waiting > 0 && (replaceAll || !plan.add);
+    say(message(waiting ? "wait" : "ready"));
   }
 
   async function choose() {
@@ -193,7 +260,7 @@
       if (error.name === "AbortError") return;
       throw error;
     }
-    part("summary").hidden = true;
+    show("summary", false);
     count("loading", 0, 0);
     await ask("load");
     count("reading", 0, 0);
@@ -204,9 +271,12 @@
     });
     const device = (await answer.json()).id;
     current = { root, device, sizes: found.sizes };
-    part("restore").hidden = true;
+    show("restore", false);
+    await sendReports(device);
+    // A new iPod is not in the list yet; one that is there may hold unsaved choices.
+    if (!document.getElementById(`h-${device}`)) await refreshList();
     if (await unfinished()) {
-      part("restore").hidden = false;
+      show("restore", true);
       count("interrupted", 0, 0);
       return;
     }
@@ -328,8 +398,8 @@
     // The same guard as the command line's --allow-shrink: ask before taking most of them off.
     const { remove, keep } = current.plan;
     if (remove > keep && !window.confirm(`${message("shrink")} ${remove}`)) return;
+    const replaceAll = part("replace-all").checked; // before waiting: the page may change
     const manifest = await manifestOf(current.device);
-    const replaceAll = part("replace-all").checked;
     await covers(manifest);
     const todo = await ask("build", { manifest, replaceAll });
 
@@ -367,22 +437,25 @@
       await removeFile(current.root, path);
     }
     if (todo.report) {
-      await server(`/web/ipods/sync/devices/${encodeURIComponent(current.device)}/report`, {
+      keepReport(current.device, {
         ...todo.report, finishedAt: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
       });
     }
+    const sent = await sendReports(current.device);
+    if (sent) await refreshList();
     // The worker's copy is the old library: another sync starts by choosing the iPod again.
-    part("summary").hidden = true;
+    current.plan = null;
+    show("summary", false);
     // Once songs are gone the old library would list files that no longer exist.
-    part("restore").hidden = gone.length > 0;
-    count("done", 0, 0);
+    show("restore", gone.length === 0);
+    count(sent ? "done" : "done-unsent", 0, 0);
   }
 
   // -------------------------------------------------------------- events
 
   async function restore() {
     await putBackup();
-    part("restore").hidden = true;
+    show("restore", false);
     count("restored", 0, 0);
   }
 
@@ -391,11 +464,14 @@
   async function run(name) {
     if (busy) return;
     busy = true;
+    csrf = panel().dataset.csrf;
+    rememberTexts();
     panel().querySelectorAll("button, input").forEach((control) => { control.disabled = true; });
     try {
       await ACTIONS[name]();
     } catch (error) {
-      say(`${message("failed")} ${error.message}`);
+      const why = error.name === "QuotaExceededError" ? message("full") : error.message;
+      say(`${message("failed")} ${why}`);
     } finally {
       busy = false;
       const bar = part("progress");
