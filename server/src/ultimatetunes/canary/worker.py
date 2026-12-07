@@ -93,6 +93,7 @@ class CanaryWorker(Worker):
             settings=worker.settings,
             worker_id=worker.worker_id,
             runtime=worker.runtime,
+            derived=worker.derived,
             clock=worker.clock,
             sleep=worker.sleep,
         )
