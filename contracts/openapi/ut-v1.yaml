@@ -3764,10 +3764,7 @@ components:
           - album
           - starred
           - library
-          description: >-
-            `starred` means the caller's favourite tracks and takes the fixed id `starred`.
-            `library` means every song in the library, by artist and album, and takes the fixed
-            id `library`.
+          description: '`starred` means the caller''s favourite tracks and takes the fixed id `starred`. `library` means every song in the library, by artist and album, and takes the fixed id `library`.'
         id:
           type: string
           maxLength: 80
