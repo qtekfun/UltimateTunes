@@ -294,6 +294,7 @@ ES: dict[str, str] = {
     "Never synced.": "Nunca sincronizado.",
     "Size limit (GB, empty for none)": "Límite de tamaño (GB, vacío para ninguno)",
     "Carries": "Lleva",
+    "Choose at most 200 playlists and albums.": "Elige como mucho 200 listas y álbumes.",
     "Save": "Guardar",
     "Remove this iPod": "Quitar este iPod",
     "No iPods yet.": "Todavía no hay iPods.",

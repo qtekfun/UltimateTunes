@@ -37,15 +37,41 @@ IPODS = PREFIX + "/ipods"
 STARRED = "starred"
 GIB = 1024**3
 MAX_GIB = 4096
+MAX_SOURCES = 200  # the same limit as the API (contracts/openapi/ut-v1.yaml)
+ALBUM_PAGE = 500  # the most getAlbumList2 returns at once
+ALBUM_PAGES = 10
 DONE = {"saved": "Saved.", "deleted": "iPod removed."}
-ERRORS = {"size": "The size limit must be a whole number of GB (or empty)."}
+ERRORS = {
+    "size": "The size limit must be a whole number of GB (or empty).",
+    "sources": "Choose at most 200 playlists and albums.",
+}
 
 
 def _service(request: Request) -> IpodService:
     return IpodService(services(request), derived_copies(request))
 
 
+async def _library_albums(request: Request, me: Listener) -> list[backend.View]:
+    """Every album of the library, by name: what can be put on an iPod."""
+    albums: list[backend.View] = []
+    for number in range(ALBUM_PAGES):
+        found = await data(
+            request,
+            me,
+            "getAlbumList2",
+            type="alphabeticalByName",
+            size=str(ALBUM_PAGE),
+            offset=str(number * ALBUM_PAGE),
+        )
+        batch = [backend.album(a) for a in backend.items(found["albumList2"], "album")]
+        albums += batch
+        if len(batch) < ALBUM_PAGE:
+            break
+    return albums
+
+
 async def _album_names(request: Request, me: Listener, ids: set[str]) -> dict[str, str]:
+    """The names of chosen albums that the library list does not hold."""
     names: dict[str, str] = {}
     for album_id in sorted(ids):
         try:
@@ -74,10 +100,14 @@ async def _ipods_page(
         for s in cast(list[dict[str, object]], d["sources"])
         if s["kind"] == "album"
     }
+    albums = await _library_albums(request, me)
+    listed = {str(a["id"]) for a in albums}
     context = {
+        "albums": albums,
+        "listed": listed,
         "devices": devices,
         "playlists": playlists,
-        "album_names": await _album_names(request, me, wanted),
+        "album_names": await _album_names(request, me, wanted - listed),
         "notice": DONE.get(request.query_params.get("done", "")),
         "gib": GIB,
     }
@@ -109,6 +139,8 @@ async def save(request: Request, post: PostedDep, device_id: ItemId) -> Response
         sources.append(SourceRow("starred", STARRED))
     sources += [SourceRow("playlist", str(v)) for v in post.form.getlist("playlist")]
     sources += [SourceRow("album", str(v)) for v in post.form.getlist("album")]
+    if len(sources) > MAX_SOURCES:
+        return await _ipods_page(request, me, error=ERRORS["sources"], status=400)
     await run_in_threadpool(
         _service(request).update,
         me.user.id,

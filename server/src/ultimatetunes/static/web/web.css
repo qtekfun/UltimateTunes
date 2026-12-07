@@ -267,6 +267,17 @@ legend { font-weight: 600; margin-bottom: 0.4rem; padding: 0; }
 .choices-row legend { width: 100%; }
 .choices-row fieldset { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
 .choice { display: inline-flex; gap: 0.4rem; align-items: center; }
+/* Checkboxes inside a stacked form stay on one line with their text. */
+.stack fieldset { display: flex; flex-direction: column; gap: 0.4rem; }
+.stack label.choice { flex-direction: row; align-items: center; gap: 0.5rem; color: var(--fg); }
+.stack .choice input { width: auto; flex: none; }
+.stack input[inputmode="numeric"] {
+  border: 1px solid var(--line); background: var(--bg-2); border-radius: 8px; padding: 0.55rem 0.75rem;
+}
+.card .stack + .inline-form { margin: 0.75rem 0 0; }
+.albums-pick { width: 100%; }
+.albums-pick summary { cursor: pointer; }
+.albums-pick fieldset { max-height: 22rem; overflow-y: auto; margin: 0.75rem 0 0; }
 .keys { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 .keys th, .keys td { text-align: left; padding: 0.45rem 0.4rem; border-bottom: 1px solid var(--line); }
 .shortcuts { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.25rem; margin: 0; }

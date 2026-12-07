@@ -28,10 +28,21 @@
         {% for p in playlists %}
         <label class="choice"><input type="checkbox" name="playlist" value="{{ p.id }}"{% if p.id in sel %} checked{% endif %}> {{ p.name }}</label>
         {% endfor %}
-        {% for s in d.sources if s.kind == "album" %}
+        {% for s in d.sources if s.kind == "album" and s.id not in listed %}
         <label class="choice"><input type="checkbox" name="album" value="{{ s.id }}" checked> {{ album_names.get(s.id) or _("Album") }}</label>
         {% endfor %}
       </fieldset>
+      {% if albums %}
+      <details class="albums-pick">
+        <summary class="button">{{ _("Albums") }} ({{ d.sources | selectattr("kind", "equalto", "album") | list | length }})</summary>
+        <fieldset>
+          <legend class="visually-hidden">{{ _("Albums") }}</legend>
+          {% for a in albums %}
+          <label class="choice"><input type="checkbox" name="album" value="{{ a.id }}"{% if a.id in sel %} checked{% endif %}> <span>{{ a.name }} <span class="muted">· {{ a.artist }}</span></span></label>
+          {% endfor %}
+        </fieldset>
+      </details>
+      {% endif %}
       <button class="primary" type="submit">{{ _("Save") }}</button>
     </form>
     <form method="post" hx-push-url="false" action="/web/ipods/{{ d.id|path_id }}/delete" class="inline-form">
