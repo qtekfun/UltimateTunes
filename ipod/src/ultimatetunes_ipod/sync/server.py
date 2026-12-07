@@ -48,6 +48,7 @@ class ManifestTrack:
     size_bytes: int
     copy_sha256: str | None  # None until the copy is ready
     bitrate_kbps: int
+    copy_failed: bool = False  # the server gave up on this copy: waiting will not bring it
 
 
 @dataclass(frozen=True)
@@ -112,6 +113,7 @@ def parse_track(raw: dict[str, Any]) -> ManifestTrack:
         size_bytes=_number(derived.get("sizeBytes")),
         copy_sha256=str(derived["sha256"]) if ready else None,
         bitrate_kbps=_number(derived.get("bitrateKbps")),
+        copy_failed=derived.get("state") == "failed",
     )
 
 
@@ -191,4 +193,6 @@ class Server:
             raise ServerError("a downloaded file does not match the manifest")
 
     def report(self, device_id: str, report: dict[str, Any]) -> None:
-        self._json("POST", f"/ut/v1/ipod/devices/{quote(device_id, safe='')}/reports", report)
+        path = f"/ut/v1/ipod/devices/{quote(device_id, safe='')}/reports"
+        with self._request("POST", path, report):
+            pass  # 204 No Content: any 2xx means the server has it

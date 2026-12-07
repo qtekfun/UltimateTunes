@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The engine's dry run and guards on a synthetic volume, and the commands (fake server)."""
 
+import io
+import sys
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -13,7 +16,7 @@ from ultimatetunes_ipod import cli
 from ultimatetunes_ipod.errors import IpodError
 from ultimatetunes_ipod.itunes.artwork_writer import RawImage
 from ultimatetunes_ipod.sync import diff as differ
-from ultimatetunes_ipod.sync import engine
+from ultimatetunes_ipod.sync import engine, identity
 from ultimatetunes_ipod.sync.server import Manifest, ManifestTrack
 
 NOW = datetime(2026, 12, 7, 1, 2, 3, tzinfo=UTC)
@@ -65,6 +68,7 @@ def test_a_dry_run_lists_the_plan_and_writes_nothing(tmp_path: Path) -> None:
     outcome = engine.run(options(tmp_path), remote, lambda p: None)
     assert outcome.status == "dry-run"
     assert len(outcome.plan) == 2
+    assert (outcome.added, outcome.removed) == (2, 0)  # what --apply would do
     assert outcome.skipped == 1
     assert remote.registered[0][1] == "nano6"
     assert len(remote.registered[0][2]) == 64
@@ -128,7 +132,8 @@ def test_download_failures_are_collected_and_the_rest_continue(tmp_path: Path) -
             dest.write_bytes(b"x")
 
     outcome = engine.Outcome("ok")
-    done = engine._download(Flaky(), (item("bad"), item("good")), tmp_path, outcome)
+    session = engine._Session(options(tmp_path), Flaky(), "device", NOW)
+    done = engine._download(session, (item("bad"), item("good")), tmp_path, outcome)
     assert list(done) == ["good"]
     assert "download of" in outcome.errors[0]
 
@@ -530,3 +535,159 @@ def test_the_state_folder_is_private(tmp_path: Path) -> None:
     state.chmod(0o755)
     engine._private(state)  # an existing folder is tightened too
     assert state.stat().st_mode & 0o777 == 0o700
+
+
+def test_a_sync_says_what_it_is_doing_and_how_far_it_is(tmp_path: Path) -> None:
+    full_volume(tmp_path)
+    seen: list[tuple[str, int, int]] = []
+    told = replace(options(tmp_path, apply=True), progress=lambda *step: seen.append(step))
+    engine.run(told, Copies(item("a"), item("b"), bad="a"), picture)
+    stages = list(dict.fromkeys(stage for stage, _, _ in seen))
+    assert stages == [
+        "backing up the iPod library",
+        "downloading",
+        "preparing the new library",
+        "writing to the iPod, do not unplug it",
+        "checking the iPod",
+    ]
+    assert [s[1:] for s in seen if s[0] == "downloading"] == [(1, 2), (2, 2)]  # failed ones too
+    writes = [s[1:] for s in seen if s[0].startswith("writing")]
+    assert writes == [(n, len(writes)) for n in range(1, len(writes) + 1)]
+
+
+class Terminal(io.StringIO):
+    def isatty(self) -> bool:
+        return True
+
+
+def test_progress_counts_in_place_on_a_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    screen = Terminal()
+    monkeypatch.setattr(sys, "stderr", screen)
+    cli.Deps().progress("checking", 0, 0)
+    cli.Deps().progress("downloading", 1, 2)
+    cli.Deps().progress("downloading", 2, 2)
+    assert screen.getvalue() == ("checking...\n\r\x1b[Kdownloading 1/2\r\x1b[Kdownloading 2/2\n")
+
+
+def test_progress_in_a_log_is_a_few_lines(capsys: pytest.CaptureFixture[str]) -> None:
+    for done in range(1, 61):
+        cli.Deps().progress("downloading", done, 60)
+    assert capsys.readouterr().err.splitlines() == [
+        "downloading 25/60",
+        "downloading 50/60",
+        "downloading 60/60",
+    ]
+
+
+# --- replace all -------------------------------------------------------------------------
+
+
+def replacing(tmp_path: Path, *, apply: bool = True) -> engine.Options:
+    return replace(options(tmp_path, apply=apply), replace_all=True)
+
+
+def library(pod: Path) -> list[str]:
+    from ultimatetunes_ipod.itunes import container, entries  # noqa: PLC0415
+
+    tree = container.body((pod / "iPod_Control/iTunes/iTunesCDB").read_bytes())
+    return [t.location for t in entries.read_tracks(tree)]
+
+
+def foreign_files(pod: Path) -> list[Path]:
+    """A music file for each track the device came with."""
+    made = []
+    for location in library(pod):
+        path = pod / "iPod_Control/Music" / identity.music_key(location)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"not ours")
+        made.append(path)
+    return made
+
+
+def test_replace_all_leaves_only_what_the_server_lists(tmp_path: Path) -> None:
+    from ultimatetunes_ipod.safety.identify import identify  # noqa: PLC0415
+
+    pod = full_volume(tmp_path)
+    old = foreign_files(pod)
+    stray = pod / "iPod_Control/Music/F00/stray.mp3"  # in no library: not this tool's business
+    stray.parent.mkdir(parents=True, exist_ok=True)
+    stray.write_bytes(b"x")
+
+    dry = engine.run(replacing(tmp_path, apply=False), Copies(item("a"), item("b")), picture)
+    assert (dry.added, dry.removed) == (2, 5)
+    assert all(path.exists() for path in old)
+
+    outcome = engine.run(replacing(tmp_path), Copies(item("a"), item("b")), picture)
+    assert (outcome.status, outcome.added, outcome.removed) == ("ok", 2, 5)
+    assert len(library(pod)) == 2
+    assert not any(path.exists() for path in old)
+    assert stray.exists()
+    assert identify(pod).signature.value == "valid"
+
+    # again, with none of those: even a library of only our tracks can be swapped whole
+    swapped = engine.run(replacing(tmp_path), Copies(item("c")), picture)
+    assert (swapped.status, swapped.added, swapped.removed) == ("ok", 1, 2)
+    assert len(library(pod)) == 1
+
+
+def test_replace_all_never_acts_on_an_empty_or_half_made_selection(tmp_path: Path) -> None:
+    pod = full_volume(tmp_path)
+    before = sv.snapshot(pod)
+    for remote in (Copies(), Copies(item("a", None))):
+        with pytest.raises(engine.SyncError, match="only empty it"):
+            engine.run(replacing(tmp_path, apply=False), remote, picture)
+    half = Copies(item("a"), item("b", None))
+    assert engine.run(replacing(tmp_path, apply=False), half, picture).skipped == 1
+    with pytest.raises(engine.SyncError, match="1 copies are still being made"):
+        engine.run(replacing(tmp_path), half, picture)
+    assert sv.snapshot(pod) == before
+
+
+def test_a_copy_the_server_gave_up_on_does_not_block_replace_all(tmp_path: Path) -> None:
+    full_volume(tmp_path)
+    given_up = replace(item("b", None), copy_failed=True)
+    outcome = engine.run(replacing(tmp_path), Copies(item("a"), given_up), picture)
+    assert (outcome.status, outcome.added, outcome.removed) == ("ok", 1, 5)
+    assert "! Artist - Song b: the server could not make its copy" in outcome.plan
+
+
+def test_replace_all_removes_nothing_when_a_download_fails(tmp_path: Path) -> None:
+    pod = full_volume(tmp_path)
+    old = foreign_files(pod)
+    before = library(pod)
+    outcome = engine.run(replacing(tmp_path), Copies(item("a"), item("b"), bad="b"), picture)
+    assert (outcome.status, outcome.removed) == ("failed", 0)
+    assert library(pod) == before
+    assert all(path.exists() for path in old)
+
+
+def test_a_file_that_cannot_be_deleted_does_not_undo_the_sync(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pod = full_volume(tmp_path)
+
+    def refuse(volume: Path, gone: object) -> None:
+        raise PermissionError("read only")
+
+    monkeypatch.setattr(engine, "_delete_files", refuse)
+    outcome = engine.run(replacing(tmp_path), Copies(item("a")), picture)
+    assert (outcome.status, outcome.added) == ("partial", 1)
+    assert "still on the iPod" in outcome.errors[0]
+    assert len(library(pod)) == 1
+
+
+def test_the_replace_all_dry_run_warns_that_files_are_not_backed_up(tmp_path: Path) -> None:
+    pod = full_volume(tmp_path)
+    out = Out()
+    env = {"XDG_DATA_HOME": str(tmp_path / "data"), "UT_API_KEY": "k", "UT_SERVER_URL": "https://t"}
+    code = cli.main(["sync", str(pod), "--replace-all"], env, deps(out, Copies(item("a"))))
+    assert code == cli.OK
+    assert "dry-run: +1 -5" in out.text
+    assert "warning: --replace-all deletes music files" in out.text
+
+
+def test_replace_all_keeps_what_an_earlier_sync_already_put_there(tmp_path: Path) -> None:
+    full_volume(tmp_path)
+    engine.run(replacing(tmp_path), Copies(item("a"), item("b")), picture)
+    again = engine.run(replacing(tmp_path), Copies(item("a"), item("b"), item("c")), picture)
+    assert (again.added, again.removed, again.kept) == (1, 0, 2)

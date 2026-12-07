@@ -18,6 +18,7 @@ import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Protocol
 
@@ -53,6 +54,12 @@ class Remote(Protocol):
 
 
 Cover = Callable[[Path], artwork.RawImage | None]
+# What the sync is doing, and how far it is: (stage, done, total). Total 0: nothing to count.
+Progress = Callable[[str, int, int], None]
+
+
+def _quiet(stage: str, done: int, total: int) -> None:
+    """The default: say nothing."""
 
 
 @dataclass(frozen=True)
@@ -62,9 +69,11 @@ class Options:
     device_name: str = "iPod"
     apply: bool = False
     allow_shrink: bool = False
+    replace_all: bool = False  # leave only what the server lists, whoever put the rest there
     now: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
     urandom: Callable[[int], bytes] = os.urandom
     pid: int = field(default_factory=os.getpid)
+    progress: Progress = _quiet
 
 
 @dataclass
@@ -99,6 +108,22 @@ def _guard(diff: differ.Diff, owned: int, allow: bool) -> None:
         raise SyncError(
             f"this would remove {len(diff.remove)} of {owned} tracks; "
             "check the device's sources on the server, or pass --allow-shrink"
+        )
+
+
+def _guard_replace(manifest: Manifest, apply: bool) -> None:
+    """`replace_all` deletes music it did not put there, which no backup brings back: never on
+    an empty or half-made selection."""
+    if not any(t.copy_sha256 for t in manifest.tracks):
+        raise SyncError(
+            "the server has no copy ready for this iPod, so --replace-all would only empty it; "
+            "choose its music on the server, or try again later"
+        )
+    waiting = sum(1 for t in manifest.tracks if t.copy_sha256 is None and not t.copy_failed)
+    if apply and waiting:
+        raise SyncError(
+            f"{waiting} copies are still being made and --replace-all would leave the iPod "
+            "without them; try again later"
         )
 
 
@@ -163,6 +188,19 @@ def _verify(options: Options, expected: set[int]) -> None:
         raise SyncError("the SQLite set of the device is not sound after the write")
 
 
+def _compare(
+    options: Options, manifest: Manifest, tracks: tuple[entries.Track, ...]
+) -> differ.Diff:
+    """The changes to make, refused here when they look like a mistake."""
+    diff = differ.compute(manifest.tracks, tracks, replace_all=options.replace_all)
+    if options.replace_all:
+        _guard_replace(manifest, options.apply)
+    else:
+        owned = sum(1 for t in tracks if identity.is_ours(t.dbid, t.location))
+        _guard(diff, owned, options.allow_shrink)
+    return diff
+
+
 def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
     info = identify(options.volume)
     device_id = remote.register(
@@ -173,15 +211,18 @@ def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
     cdb = (lib / "iTunesCDB").read_bytes()
     tree = container.body(cdb)
     tracks = entries.read_tracks(tree)
-    diff = differ.compute(manifest.tracks, tracks)
-    owned = sum(1 for t in tracks if identity.is_ours(t.dbid, t.location))
-    _guard(diff, owned, options.allow_shrink)
+    diff = _compare(options, manifest, tracks)
     outcome = Outcome(
         "dry-run",
         kept=diff.keep,
         skipped=diff.skipped,
         plan=[f"+ {t.artist} - {t.title}" for t in diff.add]
-        + [f"- {t.artist} - {t.title}" for t in diff.remove],
+        + [f"- {t.artist} - {t.title}" for t in diff.remove]
+        + [
+            f"! {t.artist} - {t.title}: the server could not make its copy"
+            for t in manifest.tracks
+            if t.copy_failed
+        ],
     )
     counts_file = lib / "Play Counts"
     found = plays.collect(
@@ -189,6 +230,7 @@ def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
     )
     outcome.plays = len(found)
     if not options.apply:
+        outcome.added, outcome.removed = len(diff.add), len(diff.remove)
         return outcome
     started = options.now()
     session = _Session(options, remote, device_id, started)
@@ -202,17 +244,15 @@ def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
     work.mkdir(exist_ok=True)
     with VolumeLock(options.volume, clock=options.now, pid=options.pid):
         dest = _free_folder(options.state_dir / "backups", started.strftime("%Y%m%d-%H%M%S"))
+        options.progress("backing up the iPod library", 0, 0)
         backup(options.volume, dest, options.now)
         outcome.backup = dest
         try:
-            downloaded = _download(remote, diff.add, work, outcome)
-            built = _build(options, _Device(info, tree, tracks, cdb), diff, downloaded, cover_of)
-            output = build_plan(built.output)
-            execute(output, options.volume)
-            _verify(options, built.dbids)
-            _delete_files(options.volume, diff.remove)
+            device = _Device(info, tree, tracks, cdb)
+            added = _change(session, device, diff, cover_of, outcome)
         except (IpodError, OSError) as error:
             log.warning("the sync failed (%s): restoring the backup", type(error).__name__)
+            options.progress("restoring the backup, do not unplug the iPod", 0, 0)
             restore(dest, options.volume)
             outcome.errors.append(f"{type(error).__name__}: {error}"[:300])
             outcome.status = "failed"
@@ -221,12 +261,32 @@ def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
         finally:
             for path in work.glob("*"):
                 path.unlink(missing_ok=True)
-    outcome.added = len(downloaded)
+    _remove_files(options.volume, diff.remove, outcome)
+    outcome.added = added
     outcome.removed = len(diff.remove)
     outcome.status = "partial" if outcome.errors else "ok"
     _prune(options.state_dir / "backups")
     _deliver(session, found, outcome)
     return outcome
+
+
+def _change(
+    session: _Session, device: "_Device", diff: differ.Diff, cover_of: Cover, outcome: Outcome
+) -> int:
+    """Download, build, write and check: the number of tracks added. The caller holds the lock
+    and has the backup that undoes this."""
+    options = session.options
+    downloaded = _download(session, diff.add, options.state_dir / "work", outcome)
+    if options.replace_all and len(downloaded) < len(diff.add):
+        raise SyncError("a download failed, so nothing was removed or written; try again")
+    options.progress("preparing the new library", 0, 0)
+    built = _build(options, device, diff, downloaded, cover_of)
+    output = build_plan(built.output)
+    writing = partial(options.progress, "writing to the iPod, do not unplug it")
+    execute(output, options.volume, on_step=writing)
+    options.progress("checking the iPod", 0, 0)
+    _verify(options, built.dbids)
+    return len(downloaded)
 
 
 def _only_plays(session: _Session, found: dict[str, plays.Play], outcome: Outcome) -> None:
@@ -253,17 +313,18 @@ def _deliver(session: _Session, found: dict[str, plays.Play], outcome: Outcome) 
 
 
 def _download(
-    remote: Remote, add: tuple[ManifestTrack, ...], work: Path, outcome: Outcome
+    session: _Session, add: tuple[ManifestTrack, ...], work: Path, outcome: Outcome
 ) -> dict[str, Path]:
     done: dict[str, Path] = {}
-    for item in add:
+    for number, item in enumerate(add, start=1):
         target = work / f"{len(done):06d}.m4a"
         try:
-            remote.download(item.id, target, item.size_bytes, item.copy_sha256 or "")
+            session.remote.download(item.id, target, item.size_bytes, item.copy_sha256 or "")
         except IpodError as error:
             outcome.errors.append(f"download of '{item.title}'"[:300] + f" failed: {error}"[:200])
-            continue
-        done[item.id] = target
+        else:
+            done[item.id] = target
+        session.options.progress("downloading", number, len(add))
     return done
 
 
@@ -291,12 +352,6 @@ def _build(
         for dbid, e in entries.read_extras(tree).items()
     }
     old = entries.read_extras(tree)
-    for gone in diff.remove:
-        tree = cdb_writer.remove_track(tree, gone.track_id)
-        extras.pop(gone.dbid, None)
-        image = old[gone.dbid].artwork_id
-        if image and image in images.image_ids:
-            images.release(image)
     next_id = max((t.track_id for t in tracks), default=0) + 2
     covers = _Covers(images, cover_of, {t.location for t in tracks}, options.now())
     music: dict[str, Path] = {}
@@ -311,6 +366,13 @@ def _build(
         music[identity.music_key(new.location)] = path
         dbids.add(new.dbid)
         next_id += 2
+    # Removals last: a new track is built from one that is already there.
+    for gone in diff.remove:
+        tree = cdb_writer.remove_track(tree, gone.track_id)
+        extras.pop(gone.dbid, None)
+        image = old[gone.dbid].artwork_id
+        if image and image in images.image_ids:
+            images.release(image)
     cdb_writer.check_tree(tree)
     out = options.state_dir / "itlp"
     if out.exists():
@@ -365,6 +427,15 @@ def _delete_files(volume: Path, gone: tuple[entries.Track, ...]) -> None:
             continue
         if music in path.parents:
             path.unlink(missing_ok=True)
+
+
+def _remove_files(volume: Path, gone: tuple[entries.Track, ...], outcome: Outcome) -> None:
+    """After the new library is written and checked: a file that cannot be deleted is only left
+    over, and must not bring the old library back with some of its files already gone."""
+    try:
+        _delete_files(volume, gone)
+    except OSError as error:
+        outcome.errors.append(f"some removed files are still on the iPod ({type(error).__name__})")
 
 
 def _prune(folder: Path) -> None:

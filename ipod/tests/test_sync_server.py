@@ -153,8 +153,8 @@ def test_download_checks_size_and_hash(tmp_path: Path) -> None:
         api.download("t1", target, 3, good)
 
 
-def test_report_posts_json() -> None:
-    api, transport = server(b"{}")
+def test_report_posts_json_and_takes_the_empty_answer_of_a_204() -> None:
+    api, transport = server(b"")
     api.report("d", {"status": "ok"})
     request = transport.seen[0]
     assert request.get_method() == "POST"
@@ -197,3 +197,8 @@ def test_redirects_are_refused_so_the_key_never_follows_one() -> None:
         api.manifest("d")
     assert info.value.status == 302
     http.close()
+
+
+def test_a_copy_the_server_gave_up_on_is_told_apart_from_one_still_waiting() -> None:
+    assert parse_track({"id": "a", "derived": {"state": "failed"}}).copy_failed
+    assert not parse_track({"id": "a", "derived": {"state": "pending"}}).copy_failed

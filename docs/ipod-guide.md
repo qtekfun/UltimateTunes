@@ -91,7 +91,8 @@ ultimatetunes-ipod sync /run/media/$USER/IPOD --server https://tunes.example --k
 ```
 
 With no `--apply` this is a **dry run**: it lists what would be added (`+`) and removed (`-`) and
-writes nothing. When the list looks right, repeat the command adding `--apply`. To avoid retyping,
+writes nothing; its last line counts them. When the list looks right, repeat the command adding
+`--apply`, which says what it is doing as it goes (`downloading 45/190`). To avoid retyping,
 export `UT_SERVER_URL` and `UT_API_KEY` or keep the options in a shell alias.
 
 What `--apply` does, in this order, and stops at the first problem:
@@ -107,7 +108,9 @@ What `--apply` does, in this order, and stops at the first problem:
 6. Removes the files of the tracks it took off, reads the play counts, and reports to the server
    (the page *iPods* shows the last sync).
 
-Eject the iPod from the desktop afterwards, as usual.
+The list and the summary line are printed at the end: that is when it has finished. A large
+first sync takes a while, and for most of the download the iPod itself shows nothing. Eject it
+from the desktop afterwards, as usual.
 
 ### What it touches, and what it leaves alone
 
@@ -116,6 +119,21 @@ their file names (`iPod_Control/Music/F<nn>/U<xyz>.m4a`). Music you put on the i
 is never touched. As a guard, it refuses to remove more than half of its tracks in one go (for
 example after choosing the wrong sources) unless you pass `--allow-shrink`. Playlists on the
 iPod are not created yet.
+
+### Replacing everything on the iPod
+
+`--replace-all` leaves on the iPod only what you chose on the server: every other track is
+removed, **whoever put it there**, with its music file. Run it first without `--apply` to read the
+list. Those files are not in the automatic backup (it holds the library, not the music), so copy
+the whole iPod first if you may want them back:
+
+```
+cp -a /run/media/$USER/IPOD ~/ipod-copy
+```
+
+It refuses to write while copies are still being made on the server, never acts on an empty
+selection, and removes nothing if a download fails. Playlists made on the iPod stay, without the
+removed songs.
 
 ## Play counts
 
