@@ -33,6 +33,8 @@ COVER_SIZE = 600
 MAX_TAG_BYTES = 255
 MAX_NUMBER = 9999
 COVER_DEMUXER = "image2"
+# Everything the library scanner takes (`library.scan.FORMATS`): the user's own MP3 and FLAC too.
+SOURCE_DEMUXERS = {**DEMUXERS, "mp3": "mp3", "flac": "flac"}
 # Pictures a library cover may be (extension -> accepted); the demuxer is forced to image2.
 COVER_EXTENSIONS = frozenset({"jpg", "jpeg", "png", "webp"})
 _COVER_DECODERS = "mjpeg,png,webp"
@@ -193,9 +195,7 @@ def ffmpeg_args(  # noqa: PLR0913 - the inputs of one command line
     target = _inside(dst, (roots.derived, roots.staging), "target")
     if target.suffix != ".m4a":
         raise FfmpegError("the derived copy must be an .m4a")
-    if source.suffix.lstrip(".").lower() not in DEMUXERS:
-        raise FfmpegError(f"unexpected input type {source.suffix[:16]!r}")
-    args = [str(ffmpeg), *_BASE, *_with_dash_i(input_args(source))]
+    args = [str(ffmpeg), *_BASE, *_with_dash_i(input_args(source, SOURCE_DEMUXERS))]
     if cover is None:
         args += ["-map", "0:a:0", "-vn"]
     else:

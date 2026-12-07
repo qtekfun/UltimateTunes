@@ -29,6 +29,7 @@ import anyio
 from ultimatetunes.core.clock import Clock
 from ultimatetunes.core.storage import LocalStore
 from ultimatetunes.ipod.derived_core.ffmpeg import (
+    SOURCE_DEMUXERS,
     Roots,
     Tags,
     cover_args,
@@ -129,7 +130,9 @@ async def derive(
         if store.exists(final_rel):
             return await _describe(store, final_rel, clock, None)
         await anyio.Path(store.local_path(part_rel).parent).mkdir(parents=True, exist_ok=True)
-        source = await _probe(runner, probe_args(settings.ffprobe, job.src), settings.timeout_s)
+        source = await _probe(
+            runner, probe_args(settings.ffprobe, job.src, SOURCE_DEMUXERS), settings.timeout_s
+        )
         cover = await _prepare_cover(job, runner, settings, store, cover_rel)
         part = store.local_path(part_rel)
         args = ffmpeg_args(job.src, part, job.tags, cover, settings.roots, ffmpeg=settings.ffmpeg)

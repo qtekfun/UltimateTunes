@@ -22,7 +22,7 @@
 import json
 import math
 import re
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from subprocess import DEVNULL  # nosec B404
@@ -110,17 +110,18 @@ def _file(path: Path) -> str:
     return f"file:{path}"
 
 
-def input_args(path: Path) -> list[str]:
-    """The options and the `-i`-less file argument of one input (module doc)."""
+def input_args(path: Path, demuxers: Mapping[str, str] = DEMUXERS) -> list[str]:
+    """The options and the `-i`-less file argument of one input (module doc). `demuxers` is for
+    callers that read library files, which may be of more types than a download."""
     file = _file(path)
-    demuxer = DEMUXERS.get(path.suffix.lstrip(".").lower())
+    demuxer = demuxers.get(path.suffix.lstrip(".").lower())
     if demuxer is None:
         raise FfmpegError(f"unexpected input type {path.suffix[:16]!r}")
     return [
         "-f",
         demuxer,
         "-format_whitelist",
-        FORMAT_WHITELIST,
+        FORMAT_WHITELIST if demuxer in FORMAT_WHITELIST.split(",") else demuxer,
         "-codec_whitelist",
         CODEC_WHITELIST,
         *_LOCAL_ONLY,
@@ -235,7 +236,7 @@ def remux_args(ffmpeg: Path, src: Path, dst: Path, kind: ArchiveKind) -> list[st
     ]
 
 
-def probe_args(ffprobe: Path, path: Path) -> list[str]:
+def probe_args(ffprobe: Path, path: Path, demuxers: Mapping[str, str] = DEMUXERS) -> list[str]:
     return [
         str(ffprobe),
         "-v",
@@ -246,7 +247,7 @@ def probe_args(ffprobe: Path, path: Path) -> list[str]:
         "a:0",
         "-show_streams",
         "-show_format",
-        *input_args(path),
+        *input_args(path, demuxers),
     ]
 
 
