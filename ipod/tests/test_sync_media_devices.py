@@ -2,8 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Cover extraction through ffmpeg (fake runner) and the scan of mounted volumes."""
 
+import os
 import sys
 from pathlib import Path
+
+import pytest
 
 from tests import safety_volume as sv
 from ultimatetunes_ipod.sync import devices, media
@@ -59,3 +62,15 @@ def test_scan_finds_fat_volumes_with_ipod_control(tmp_path: Path) -> None:
     assert found[1].info is None
     assert found[1].reason
     assert devices.scan("") == []
+
+
+def test_scan_skips_a_volume_it_cannot_read(tmp_path: Path) -> None:
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    locked.chmod(0o000)
+    try:
+        if os.access(locked, os.R_OK | os.X_OK):  # running as root: the lock does not apply
+            pytest.skip("directory permissions are not enforced here")
+        assert devices.scan(f"/dev/sda1 {locked} vfat rw 0 0") == []
+    finally:
+        locked.chmod(0o700)

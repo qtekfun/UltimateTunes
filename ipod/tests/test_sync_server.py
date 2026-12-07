@@ -131,6 +131,7 @@ def test_http_and_network_errors_never_carry_the_key() -> None:
         api.manifest("d")
     assert info.value.status == 401
     assert KEY not in str(info.value)
+    http.close()
     api, _ = server(urllib.error.URLError("down"))
     with pytest.raises(ServerError, match="cannot be reached"):
         api.manifest("d")
@@ -195,3 +196,4 @@ def test_redirects_are_refused_so_the_key_never_follows_one() -> None:
     with pytest.raises(ServerError) as info:
         api.manifest("d")
     assert info.value.status == 302
+    http.close()

@@ -6,7 +6,7 @@ name = "ultimatetunes-ipod"
 dynamic = ["version"]
 description = "Reader, signer and writer for the libraries of iPod nano 6 and 7"
 license = "GPL-3.0-or-later"
-requires-python = ">=3.13,<3.14"
+requires-python = ">=3.13"
 # No runtime dependency on purpose (docs/ipod-sync.md, principle 5).
 dependencies = []
 

@@ -7,8 +7,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 User guide for the iPod sync (design and internals: [`ipod-sync.md`](ipod-sync.md)). It works
 with the **iPod nano 6th generation** (tested on a real device) and the **7th generation**
-(the library format is the same; not yet tested on a device by the project, so make the backup
-first, as the helper does anyway). It runs on Linux; the iPod shows up as a plain disk.
+(tested on a real device: add, remove and add again, library valid each time; the helper makes
+a backup first anyway). It runs on Linux; the iPod shows up as a plain disk.
 
 The pieces:
 
@@ -46,22 +46,28 @@ The helper warns if the file can be read by other users. The key never goes on t
 
 ## 3. Install the helper
 
-You need Python 3.13 or newer, [pipx](https://pipx.pypa.io) and `ffmpeg` (the helper uses it
-to read the covers). On Fedora: `sudo dnf install pipx ffmpeg-free`; on Debian or Ubuntu:
-`sudo apt install pipx ffmpeg`.
-
-Every release has the helper as a file next to the APK, on the
-[releases page](https://github.com/qtekfun/UltimateTunes/releases): `ultimatetunes_ipod-<version>-py3-none-any.whl`
-and its `.sha256`. Download both, check, install:
+One line, no root and no pipx. You need Python 3.13 or newer (any newer one works) and, for the covers, `ffmpeg`
+(Fedora: `sudo dnf install ffmpeg-free`; Debian or Ubuntu: `sudo apt install ffmpeg python3-venv`).
 
 ```
-sha256sum -c ultimatetunes_ipod-*.whl.sha256
-pipx install ./ultimatetunes_ipod-*.whl
+curl -fsSL https://raw.githubusercontent.com/qtekfun/UltimateTunes/v1.0.0-rc.25/tools/install-ipod.sh | sh
 ultimatetunes-ipod --help
 ```
 
-To update, download the new file and run `pipx install --force ./ultimatetunes_ipod-*.whl`.
-To remove it: `pipx uninstall ultimatetunes-ipod`. It has no dependency besides Python.
+The script downloads the helper from that release's page, checks its SHA-256, installs it in its own
+virtual environment (`~/.local/share/ultimatetunes-ipod-app`) and links `ultimatetunes-ipod` into
+`~/.local/bin` (add it to your `PATH` if the script says so). The check catches a damaged download, not
+a compromised release, so read the script first if you want to (it is short). Options go after `sh -s --`:
+
+```
+curl -fsSL <the same address> | sh -s -- --version 1.0.0-rc.25   # a given release (default: the newest)
+curl -fsSL <the same address> | sh -s -- --uninstall             # remove it; backups are kept
+```
+
+To update, run it again with the new release's address. Prefer pipx? Every release also has the
+file `ultimatetunes_ipod-<version>-py3-none-any.whl` and its `.sha256` on the
+[releases page](https://github.com/qtekfun/UltimateTunes/releases): `pipx install ./ultimatetunes_ipod-*.whl`.
+The helper has no dependency besides Python.
 
 ## 4. Choose what goes on the iPod
 
