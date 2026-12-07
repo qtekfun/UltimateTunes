@@ -19,7 +19,7 @@ No runtime dependency. Work from this directory with `uv sync --locked`, then `m
 
 ## Using it
 
-Install the wheel of a release with `pipx install` (user guide: [`docs/ipod-guide.md`](../docs/ipod-guide.md)).
+Install it with `tools/install-ipod.sh` (one line, see the user guide: [`docs/ipod-guide.md`](../docs/ipod-guide.md)) or the wheel of a release with `pipx install`.
 
 ```
 ultimatetunes-ipod scan                      # the iPods that are mounted

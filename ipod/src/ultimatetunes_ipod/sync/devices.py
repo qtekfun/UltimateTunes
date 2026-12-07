@@ -33,7 +33,11 @@ def candidates(mounts: str) -> list[Path]:
         parts = line.split()
         if len(parts) >= 3 and parts[2] in _FAT:  # noqa: PLR2004 - device, mount point, type
             path = Path(_mount_point(parts[1]))
-            if (path / "iPod_Control").is_dir():
+            try:
+                has_control = (path / "iPod_Control").is_dir()
+            except OSError:  # a volume this user cannot read (the EFI partition): not an iPod
+                continue
+            if has_control:
                 found.append(path)
     return found
 
