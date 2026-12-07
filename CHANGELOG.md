@@ -9,6 +9,14 @@ All notable changes to UltimateTunes (server and app share one version). Written
 
 ## [Unreleased]
 
+## [1.0.0-rc.27] - 2026-12-07
+
+Release candidate of 1.0: the server now makes the iPod copies.
+
+### Fixed
+- Server: with iPod sync turned on, the worker never made any copy, so every sync stayed "waiting for a copy" with nothing in the logs.
+- Server: copies that cannot be made no longer hold back the ones that can.
+
 ## [1.0.0-rc.26] - 2026-12-07
 
 Release candidate of 1.0: fixes to the iPods page and updated dependencies.
