@@ -5,12 +5,13 @@
   <h2 id="h-ipod-sync">{{ _("Sync from this browser") }}</h2>
   <p class="muted">{{ _("Plug in the iPod, press the button and choose its drive. Nothing is installed.") }}</p>
   <p class="muted">{{ _("A new iPod appears below after you choose it. Tick what it carries, save, and choose it again.") }}</p>
+  <p class="muted">{{ _("On Linux the browser refuses a drive under /run/media. Show it elsewhere first (sudo mount --bind /run/media/USER/IPOD /mnt/ipod), choose /mnt/ipod, and run sudo umount /mnt/ipod before ejecting.") }}</p>
   <label class="choice"><input type="checkbox" data-replace-all> {{ _("Leave only what is chosen here (removes every other song from the iPod)") }}</label>
   <button class="primary" type="button" data-action="choose">{{ _("Choose the iPod…") }}</button>
   <p data-status role="status" aria-live="polite"></p>
   <progress data-progress hidden></progress>
   <div data-summary hidden>
-    <p>{{ _("To add:") }} <strong data-added></strong> · {{ _("To remove:") }} <strong data-removed></strong> · {{ _("Kept:") }} <strong data-kept></strong> · {{ _("Waiting for a copy:") }} <strong data-waiting></strong></p>
+    <p>{{ _("To add:") }} <strong data-added></strong> · {{ _("To remove:") }} <strong data-removed></strong> · {{ _("Kept:") }} <strong data-kept></strong> · {{ _("Waiting for a copy:") }} <strong data-waiting></strong><span data-failures hidden> · {{ _("Without a copy (it failed):") }} <strong data-failed></strong></span></p>
     <details><summary>{{ _("See the list") }}</summary><pre data-lines></pre></details>
     <button class="primary" type="button" data-action="apply" data-apply>{{ _("Sync now") }}</button>
   </div>
@@ -46,6 +47,7 @@
     <span data-message="full">{{ _("The iPod is full.") }}</span>
     <span data-message="done-unsent">{{ _("Done, but the server could not be told. It is sent when you choose this iPod again. Eject it before unplugging it.") }}</span>
     <span data-message="nothing">{{ _("Nothing is chosen for this iPod yet: tick what it carries below, save, and choose it again.") }}</span>
+    <span data-message="up-to-date">{{ _("The iPod is up to date. “Sync now” only brings back what was played on it.") }}</span>
     <span data-message="no-backup">{{ _("There is no copy of this iPod's library in this browser.") }}</span>
   </div>
 </section>

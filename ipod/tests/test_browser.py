@@ -17,10 +17,10 @@ from ultimatetunes_ipod.itunes import artwork_writer as art
 from ultimatetunes_ipod.sync import engine
 
 
-def manifest(*ids: str, waiting: tuple[str, ...] = ()) -> str:
+def manifest(*ids: str, waiting: tuple[str, ...] = (), failed: tuple[str, ...] = ()) -> str:
     tracks = []
-    for track_id in (*ids, *waiting):
-        derived: dict[str, Any] = {"state": "pending"}
+    for track_id in (*ids, *waiting, *failed):
+        derived: dict[str, Any] = {"state": "failed" if track_id in failed else "pending"}
         if track_id in ids:
             derived = {"state": "ready", "sizeBytes": 10, "sha256": "c" * 64}
         tracks.append({"id": track_id, "title": "Song " + track_id, "derived": derived})
@@ -139,3 +139,12 @@ def test_a_sync_the_engine_rejects_is_an_error_not_a_to_do_list(
 def test_the_page_asks_which_thumbnails_to_draw() -> None:
     assert browser.thumbnail_sizes("nano6") == [240, 88, 58, 50]
     assert browser.thumbnail_sizes("nano7") == [240, 58, 57, 50]
+
+
+def test_a_copy_that_failed_is_not_one_to_wait_for(tmp_path: Path) -> None:
+    full_volume(tmp_path)
+    planned = browser.plan(
+        shadow(tmp_path, replace_all=True), manifest("a", waiting=("b",), failed=("c", "d"))
+    )
+    assert (planned["waiting"], planned["failed"]) == (1, 2)
+    assert sum(line.startswith("! ") for line in planned["lines"]) == 2

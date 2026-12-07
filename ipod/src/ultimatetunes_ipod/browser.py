@@ -122,11 +122,14 @@ def plan(shadow: Shadow, manifest_json: str) -> dict[str, Any]:
     """The dry run: what would change, and nothing changes."""
     manifest = parse_manifest(json.loads(manifest_json), "")
     outcome, _ = _run(shadow, manifest, lambda _: None)
+    failed = sum(1 for track in manifest.tracks if track.copy_failed)
     return {
         "add": outcome.added,
         "remove": outcome.removed,
         "keep": outcome.kept,
-        "waiting": outcome.skipped,
+        # Pending copies are worth waiting for (and block --replace-all); failed ones are not.
+        "waiting": outcome.skipped - failed,
+        "failed": failed,
         "lines": outcome.plan,
         "adding": list(outcome.adding),
     }

@@ -78,6 +78,14 @@ iPod…**; pick the drive itself (the folder that holds `iPod_Control`) and allo
 to it. The first time, the iPod appears in the list below: tick what it carries, save, and choose
 it again.
 
+**On Linux**, Chromium browsers refuse any folder under `/run`, where most desktops mount a USB
+drive. Show the iPod somewhere else first, choose `/mnt/ipod`, and release it before ejecting:
+
+```
+sudo mkdir -p /mnt/ipod && sudo mount --bind /run/media/$USER/IPOD /mnt/ipod
+sudo umount /mnt/ipod    # afterwards, before ejecting
+```
+
 The page shows what will be added and removed; **Sync now** does it. Keep the tab open and the
 iPod plugged in until it says it is done, then eject it from the desktop. **Leave only what is
 chosen here** is the page's `--replace-all` (see below), and it asks before removing more songs
