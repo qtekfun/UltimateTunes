@@ -84,6 +84,7 @@ section { margin: 1.75rem 0; }
 .icon { width: 22px; height: 22px; fill: currentColor; flex: none; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
+button:disabled { opacity: 0.45; cursor: default; }
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }

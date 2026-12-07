@@ -361,6 +361,17 @@ ES: dict[str, str] = {
         " ordenador (en Brave, activa brave://flags/#file-system-access-api)."
     ),
     "The iPod is full.": "El iPod está lleno.",
+    "Without a copy (it failed):": "Sin copia (ha fallado):",
+    "On Linux the browser refuses a drive under /run/media. Show it elsewhere first (sudo mount"
+    " --bind /run/media/USER/IPOD /mnt/ipod), choose /mnt/ipod, and run sudo umount /mnt/ipod"
+    " before ejecting.": (
+        "En Linux el navegador rechaza una unidad bajo /run/media. Muéstrala antes en otra ruta"
+        " (sudo mount --bind /run/media/USUARIO/IPOD /mnt/ipod), elige /mnt/ipod y ejecuta"
+        " sudo umount /mnt/ipod antes de expulsarla."
+    ),
+    "The iPod is up to date. “Sync now” only brings back what was played on it.": (
+        "El iPod está al día. «Sincronizar ahora» solo recoge lo que se ha escuchado en él."
+    ),
     "Nothing is chosen for this iPod yet: tick what it carries below, save, and choose it again.": (
         "Este iPod aún no tiene nada elegido: marca abajo lo que quieres que lleve, guarda y"
         " vuelve a elegirlo."

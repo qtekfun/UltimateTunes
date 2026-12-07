@@ -242,10 +242,15 @@
     write("removed", plan.remove);
     write("kept", plan.keep);
     write("waiting", plan.waiting);
+    write("failed", plan.failed);
+    show("failures", plan.failed > 0);
     write("lines", plan.lines.join("\n"));
+    show("details", plan.lines.length > 0);
     show("summary", true);
     const waiting = plan.waiting > 0 && (replaceAll || !plan.add);
-    say(message(waiting ? "wait" : "ready"));
+    // With nothing to change, syncing still brings back what was played on the iPod.
+    const same = !plan.add && !plan.remove;
+    say(message(waiting ? "wait" : same ? "up-to-date" : "ready"));
   }
 
   async function choose() {
