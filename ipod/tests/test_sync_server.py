@@ -153,8 +153,8 @@ def test_download_checks_size_and_hash(tmp_path: Path) -> None:
         api.download("t1", target, 3, good)
 
 
-def test_report_posts_json() -> None:
-    api, transport = server(b"{}")
+def test_report_posts_json_and_takes_the_empty_answer_of_a_204() -> None:
+    api, transport = server(b"")
     api.report("d", {"status": "ok"})
     request = transport.seen[0]
     assert request.get_method() == "POST"
