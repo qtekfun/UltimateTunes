@@ -684,3 +684,10 @@ def test_the_replace_all_dry_run_warns_that_files_are_not_backed_up(tmp_path: Pa
     assert code == cli.OK
     assert "dry-run: +1 -5" in out.text
     assert "warning: --replace-all deletes music files" in out.text
+
+
+def test_replace_all_keeps_what_an_earlier_sync_already_put_there(tmp_path: Path) -> None:
+    full_volume(tmp_path)
+    engine.run(replacing(tmp_path), Copies(item("a"), item("b")), picture)
+    again = engine.run(replacing(tmp_path), Copies(item("a"), item("b"), item("c")), picture)
+    assert (again.added, again.removed, again.kept) == (1, 0, 2)
