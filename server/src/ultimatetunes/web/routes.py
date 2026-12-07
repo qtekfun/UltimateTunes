@@ -95,6 +95,8 @@ STATIC_FILES = {
     # The panel's vendored copy (static/admin/htmx.min.js.license): one file, two users.
     "htmx.min.js": ("admin", "text/javascript"),
     "theme.js": ("web", "text/javascript"),
+    "ipod-sync.js": ("web", "text/javascript"),
+    "ipod-worker.js": ("web", "text/javascript"),
 }
 ItemId = Annotated[str, Path(alias="id", min_length=1, max_length=80)]
 MAX_NAME = 200

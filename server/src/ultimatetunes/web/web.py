@@ -17,7 +17,17 @@ from ultimatetunes.admin.settings import AdminSettings
 from ultimatetunes.auth.service import AuthService
 from ultimatetunes.auth.settings import AuthSettings
 from ultimatetunes.core.services import Services
-from ultimatetunes.web import account, actions, api, backend, importing, ipods, pages, routes
+from ultimatetunes.web import (
+    account,
+    actions,
+    api,
+    backend,
+    importing,
+    ipod_sync,
+    ipods,
+    pages,
+    routes,
+)
 from ultimatetunes.web.security import WebGate, WebSessionCodec
 from ultimatetunes.web.settings import WebSettings
 
@@ -48,6 +58,6 @@ def install(
     )
     app.include_router(pages.home_router)
     if settings.web_enabled:
-        for module in (routes, pages, actions, api, account, importing, ipods):
+        for module in (routes, pages, actions, api, account, importing, ipods, ipod_sync):
             app.include_router(module.router)
     app.add_middleware(WebGate, enabled=settings.web_enabled)

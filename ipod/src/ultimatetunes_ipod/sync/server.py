@@ -117,6 +117,16 @@ def parse_track(raw: dict[str, Any]) -> ManifestTrack:
     )
 
 
+def parse_manifest(answer: Any, device_id: str) -> Manifest:
+    if not isinstance(answer, dict) or not isinstance(answer.get("tracks"), list):
+        raise ServerError("the manifest is not what the contract says")
+    return Manifest(
+        device_id=str(answer.get("deviceId", device_id)),
+        etag=str(answer.get("etag", "")),
+        tracks=tuple(parse_track(t) for t in answer["tracks"]),
+    )
+
+
 class Server:
     def __init__(self, base_url: str, api_key: str, opener: Opener = _open) -> None:
         parts = urlsplit(base_url)
@@ -167,13 +177,7 @@ class Server:
 
     def manifest(self, device_id: str) -> Manifest:
         answer = self._json("GET", f"/ut/v1/ipod/devices/{quote(device_id, safe='')}/manifest")
-        if not isinstance(answer, dict) or not isinstance(answer.get("tracks"), list):
-            raise ServerError("the manifest is not what the contract says")
-        return Manifest(
-            device_id=str(answer.get("deviceId", device_id)),
-            etag=str(answer.get("etag", "")),
-            tracks=tuple(parse_track(t) for t in answer["tracks"]),
-        )
+        return parse_manifest(answer, device_id)
 
     def download(self, track_id: str, dest: Path, size: int, sha256: str) -> None:
         """The derived copy of `track_id` at `dest`, checked against its size and hash. A file

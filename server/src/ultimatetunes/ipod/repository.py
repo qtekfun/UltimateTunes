@@ -271,8 +271,10 @@ class IpodRepository(Repository):
             "   WHERE t.id = ? AND t.album_id = s.source_id))"
             " OR (s.kind = 'starred' AND EXISTS (SELECT 1 FROM starred_tracks st"
             "   WHERE st.user_id = d.user_id AND st.track_id = ?))"
+            " OR (s.kind = 'library' AND EXISTS (SELECT 1 FROM tracks t"
+            "   WHERE t.id = ? AND t.status = 'ready'))"
             ") LIMIT 1",
-            (user_id, track_id, track_id, track_id),
+            (user_id, track_id, track_id, track_id, track_id),
         ).scalar()
         return found is not None
 

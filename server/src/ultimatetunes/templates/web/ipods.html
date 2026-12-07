@@ -7,7 +7,12 @@
 <h1 class="large" tabindex="-1">{{ _("iPods") }}</h1>
 {% if notice %}<p class="notice" role="status">{{ _(notice) }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if browser_sync %}
+{% include "_ipod_sync.html" %}
+{% else %}
 <p class="muted hint">{{ _("An iPod appears here the first time you sync it with the helper program on your computer. Choose what it carries; the helper copies it the next time you sync.") }}</p>
+{% endif %}
+<div data-ipod-list>
 {% if devices %}
 <div class="cards">
 {% for d in devices %}
@@ -56,4 +61,5 @@
 {% else %}
 {{ empty(_("No iPods yet.")) }}
 {% endif %}
+</div>
 {% endblock %}

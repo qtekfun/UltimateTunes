@@ -52,6 +52,13 @@ CSP = (
     " media-src 'self'; connect-src 'self'; manifest-src 'self'; form-action 'self';"
     " frame-ancestors 'none'; base-uri 'none'"
 )
+# The one script that runs WebAssembly (Pyodide, to sync an iPod): a worker takes its policy
+# from its own response, so no page of the player needs to allow it.
+IPOD_WORKER_PATH = PREFIX + "/static/ipod-worker.js"
+WORKER_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'"
+# A sync report carries up to 5000 play counts.
+IPOD_SYNC_PREFIX = PREFIX + "/ipods/sync/"
+REPORT_MAX_BODY_BYTES = 1024 * 1024
 SECURITY_HEADERS = {
     "Content-Security-Policy": CSP,
     "Cache-Control": "no-store",
@@ -114,6 +121,8 @@ class WebGate:
                         headers.setdefault(name, value)
                     else:
                         headers[name] = value
+                if scope["path"] == IPOD_WORKER_PATH:
+                    headers["Content-Security-Policy"] = WORKER_CSP
             await send(message)
 
         await self._app(scope, receive, send_with_headers)
@@ -121,6 +130,8 @@ class WebGate:
 
 def body_cap(path: str) -> int:
     """Forms are small; a playlist file upload may be as large as `POST /ut/v1/imports` takes."""
+    if path.startswith(IPOD_SYNC_PREFIX) and path.endswith("/report"):
+        return REPORT_MAX_BODY_BYTES
     return UPLOAD_MAX_BODY_BYTES if path == UPLOAD_PATH else MAX_BODY_BYTES
 
 

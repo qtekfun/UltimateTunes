@@ -135,6 +135,9 @@ class RawImage:
     width: int
     height: int
     rgb: bytes
+    # The same picture already scaled by someone faster (a browser does it natively): used
+    # for a thumbnail of exactly that size, instead of scaling here.
+    fitted: tuple["RawImage", ...] = ()
 
     def __post_init__(self) -> None:
         if self.width < 1 or self.height < 1 or len(self.rgb) != self.width * self.height * 3:
@@ -197,6 +200,13 @@ def fit_to_format(image: RawImage, fmt: ThumbnailFormat) -> RawImage:
         for pixel in zip(*channels, strict=True):
             out += bytes(pixel)
     return RawImage(fmt.width, fmt.height, bytes(out))
+
+
+def _sized(image: RawImage, fmt: ThumbnailFormat) -> RawImage:
+    for ready in image.fitted:
+        if (ready.width, ready.height) == (fmt.width, fmt.height):
+            return ready
+    return fit_to_format(image, fmt)
 
 
 def encode_thumbnail(fmt: ThumbnailFormat, image: RawImage) -> bytes:
@@ -565,7 +575,7 @@ class ArtworkStore:
             raise ValueError(message)
         pending = []
         for fmt in self._formats:
-            data = encode_thumbnail(fmt, fit_to_format(image, fmt))
+            data = encode_thumbnail(fmt, _sized(image, fmt))
             offset = len(self._files[fmt.format_id])
             if offset % fmt.size:
                 message = f"{fmt.file_name} does not hold a whole number of thumbnails"

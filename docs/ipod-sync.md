@@ -116,6 +116,22 @@ The server merges them in `IpodService.report` like a played scrobble: one `play
 later than now. A play of a track that is not in the library is skipped. The same device, track
 and time is merged once, so a replayed report counts once. One entry is limited to 100 000 plays.
 
+## The sync in the browser (T68)
+
+The *iPods* page does what the helper does, with the same code:
+
+- `ipod-sync.js` copies `iPod_Control/{Device,iTunes,Artwork}` (and the names of the music files)
+  into a web worker, which runs `ultimatetunes_ipod.browser` with Pyodide on that copy.
+- The engine runs there with placeholders for the audio and answers a list: songs to copy (with
+  size and SHA-256), library files to write in order, files to delete, and the report.
+- The page applies the list to the drive: songs, library (read back and compared), deletions. The
+  browser scales the covers; doing it in Python took most of the time.
+- The server side is `/web/ipods/sync/` (session and CSRF) and `/web/ipod-runtime/` (Pyodide and
+  the package, built by `server/docker/ipod_web.py`; `UT_IPOD_WEB_DIR`).
+
+Unlike the helper, the page has no lock on the volume (do not run both at once) and no control
+over when the system flushes the drive: eject it before unplugging.
+
 ## Security review (helper and server side)
 
 Reviewed on 2026-12-07, all fixed in the same change:

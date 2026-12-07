@@ -113,6 +113,8 @@ def test_every_kind_of_source_makes_the_track_reachable(
     with services.db.transaction() as tx:  # no longer public: no longer reachable
         tx.execute("UPDATE playlists SET is_public = 0 WHERE id = ?", (SHARED,))
     assert client.get(url(2), headers=HEADERS).status_code == 404
+    set_sources(client, created["id"], [{"kind": "library", "id": "library"}])
+    assert client.get(url(2), headers=HEADERS).status_code == 200
 
 
 @pytest.mark.parametrize("bad", ["../../etc/passwd", "/etc/passwd", "a//b.m4a", "a\\b.m4a"])
