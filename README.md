@@ -48,10 +48,24 @@ More on running it:
 - [docs/logging.md](docs/logging.md): the JSON log lines, the access log and every security event (for CrowdSec or a SIEM).
 - [deploy/README.md](deploy/README.md): reverse proxy examples (Caddy, Traefik, Traefik behind Cloudflare Tunnel with Authelia, Tailscale), trusted proxies, notifications with ntfy, backups, and what to check before exposing the server.
 - [docs/web-player.md](docs/web-player.md): the web player.
+- [docs/ipod-guide.md](docs/ipod-guide.md): syncing an iPod nano 6 or 7, and [docs/ipod-sync.md](docs/ipod-sync.md) for how it works.
 - [docs/measurements.md](docs/measurements.md): measured idle RAM, search and first-sound times, and a 50,000-track library.
 - [SECURITY.md](SECURITY.md): threat model, limits and how to report a vulnerability.
 
 Without a server, a debug build of the app has a demo mode (Connect screen, "Try the demo") with invented music.
+
+## Put your music on an iPod nano (experimental)
+
+An iPod nano 6th or 7th generation can be synced from your server on Linux, without iTunes. Turn on `UT_IPOD_DERIVE_ENABLED=true` on the server, choose what goes on each iPod in Settings, then install the helper on the computer the iPod is plugged into:
+
+```
+curl -fsSL https://raw.githubusercontent.com/qtekfun/UltimateTunes/v1.0.0-rc.25/tools/install-ipod.sh | sh
+ultimatetunes-ipod scan
+ultimatetunes-ipod sync /run/media/$USER/IPOD --server https://tunes.example --key-file ~/.ut-key          # dry run
+ultimatetunes-ipod sync /run/media/$USER/IPOD --server https://tunes.example --key-file ~/.ut-key --apply  # writes
+```
+
+It makes a verified backup first and restores it if anything does not check out. Everything, including how to remove it, is in the [iPod guide](docs/ipod-guide.md).
 
 ## Contributing
 
