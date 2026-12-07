@@ -18,6 +18,7 @@ import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Protocol
 
@@ -53,6 +54,12 @@ class Remote(Protocol):
 
 
 Cover = Callable[[Path], artwork.RawImage | None]
+# What the sync is doing, and how far it is: (stage, done, total). Total 0: nothing to count.
+Progress = Callable[[str, int, int], None]
+
+
+def _quiet(stage: str, done: int, total: int) -> None:
+    """The default: say nothing."""
 
 
 @dataclass(frozen=True)
@@ -65,6 +72,7 @@ class Options:
     now: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
     urandom: Callable[[int], bytes] = os.urandom
     pid: int = field(default_factory=os.getpid)
+    progress: Progress = _quiet
 
 
 @dataclass
@@ -189,6 +197,7 @@ def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
     )
     outcome.plays = len(found)
     if not options.apply:
+        outcome.added, outcome.removed = len(diff.add), len(diff.remove)
         return outcome
     started = options.now()
     session = _Session(options, remote, device_id, started)
@@ -202,17 +211,15 @@ def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
     work.mkdir(exist_ok=True)
     with VolumeLock(options.volume, clock=options.now, pid=options.pid):
         dest = _free_folder(options.state_dir / "backups", started.strftime("%Y%m%d-%H%M%S"))
+        options.progress("backing up the iPod library", 0, 0)
         backup(options.volume, dest, options.now)
         outcome.backup = dest
         try:
-            downloaded = _download(remote, diff.add, work, outcome)
-            built = _build(options, _Device(info, tree, tracks, cdb), diff, downloaded, cover_of)
-            output = build_plan(built.output)
-            execute(output, options.volume)
-            _verify(options, built.dbids)
-            _delete_files(options.volume, diff.remove)
+            device = _Device(info, tree, tracks, cdb)
+            added = _change(session, device, diff, cover_of, outcome)
         except (IpodError, OSError) as error:
             log.warning("the sync failed (%s): restoring the backup", type(error).__name__)
+            options.progress("restoring the backup, do not unplug the iPod", 0, 0)
             restore(dest, options.volume)
             outcome.errors.append(f"{type(error).__name__}: {error}"[:300])
             outcome.status = "failed"
@@ -221,12 +228,30 @@ def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
         finally:
             for path in work.glob("*"):
                 path.unlink(missing_ok=True)
-    outcome.added = len(downloaded)
+    outcome.added = added
     outcome.removed = len(diff.remove)
     outcome.status = "partial" if outcome.errors else "ok"
     _prune(options.state_dir / "backups")
     _deliver(session, found, outcome)
     return outcome
+
+
+def _change(
+    session: _Session, device: "_Device", diff: differ.Diff, cover_of: Cover, outcome: Outcome
+) -> int:
+    """Download, build, write and check: the number of tracks added. The caller holds the lock
+    and has the backup that undoes this."""
+    options = session.options
+    downloaded = _download(session, diff.add, options.state_dir / "work", outcome)
+    options.progress("preparing the new library", 0, 0)
+    built = _build(options, device, diff, downloaded, cover_of)
+    output = build_plan(built.output)
+    writing = partial(options.progress, "writing to the iPod, do not unplug it")
+    execute(output, options.volume, on_step=writing)
+    options.progress("checking the iPod", 0, 0)
+    _verify(options, built.dbids)
+    _delete_files(options.volume, diff.remove)
+    return len(downloaded)
 
 
 def _only_plays(session: _Session, found: dict[str, plays.Play], outcome: Outcome) -> None:
@@ -253,17 +278,18 @@ def _deliver(session: _Session, found: dict[str, plays.Play], outcome: Outcome) 
 
 
 def _download(
-    remote: Remote, add: tuple[ManifestTrack, ...], work: Path, outcome: Outcome
+    session: _Session, add: tuple[ManifestTrack, ...], work: Path, outcome: Outcome
 ) -> dict[str, Path]:
     done: dict[str, Path] = {}
-    for item in add:
+    for number, item in enumerate(add, start=1):
         target = work / f"{len(done):06d}.m4a"
         try:
-            remote.download(item.id, target, item.size_bytes, item.copy_sha256 or "")
+            session.remote.download(item.id, target, item.size_bytes, item.copy_sha256 or "")
         except IpodError as error:
             outcome.errors.append(f"download of '{item.title}'"[:300] + f" failed: {error}"[:200])
-            continue
-        done[item.id] = target
+        else:
+            done[item.id] = target
+        session.options.progress("downloading", number, len(add))
     return done
 
 

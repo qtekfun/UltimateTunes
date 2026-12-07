@@ -2,6 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The engine's dry run and guards on a synthetic volume, and the commands (fake server)."""
 
+import io
+import sys
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -65,6 +68,7 @@ def test_a_dry_run_lists_the_plan_and_writes_nothing(tmp_path: Path) -> None:
     outcome = engine.run(options(tmp_path), remote, lambda p: None)
     assert outcome.status == "dry-run"
     assert len(outcome.plan) == 2
+    assert (outcome.added, outcome.removed) == (2, 0)  # what --apply would do
     assert outcome.skipped == 1
     assert remote.registered[0][1] == "nano6"
     assert len(remote.registered[0][2]) == 64
@@ -128,7 +132,8 @@ def test_download_failures_are_collected_and_the_rest_continue(tmp_path: Path) -
             dest.write_bytes(b"x")
 
     outcome = engine.Outcome("ok")
-    done = engine._download(Flaky(), (item("bad"), item("good")), tmp_path, outcome)
+    session = engine._Session(options(tmp_path), Flaky(), "device", NOW)
+    done = engine._download(session, (item("bad"), item("good")), tmp_path, outcome)
     assert list(done) == ["good"]
     assert "download of" in outcome.errors[0]
 
@@ -530,3 +535,45 @@ def test_the_state_folder_is_private(tmp_path: Path) -> None:
     state.chmod(0o755)
     engine._private(state)  # an existing folder is tightened too
     assert state.stat().st_mode & 0o777 == 0o700
+
+
+def test_a_sync_says_what_it_is_doing_and_how_far_it_is(tmp_path: Path) -> None:
+    full_volume(tmp_path)
+    seen: list[tuple[str, int, int]] = []
+    told = replace(options(tmp_path, apply=True), progress=lambda *step: seen.append(step))
+    engine.run(told, Copies(item("a"), item("b"), bad="a"), picture)
+    stages = list(dict.fromkeys(stage for stage, _, _ in seen))
+    assert stages == [
+        "backing up the iPod library",
+        "downloading",
+        "preparing the new library",
+        "writing to the iPod, do not unplug it",
+        "checking the iPod",
+    ]
+    assert [s[1:] for s in seen if s[0] == "downloading"] == [(1, 2), (2, 2)]  # failed ones too
+    writes = [s[1:] for s in seen if s[0].startswith("writing")]
+    assert writes == [(n, len(writes)) for n in range(1, len(writes) + 1)]
+
+
+class Terminal(io.StringIO):
+    def isatty(self) -> bool:
+        return True
+
+
+def test_progress_counts_in_place_on_a_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    screen = Terminal()
+    monkeypatch.setattr(sys, "stderr", screen)
+    cli.Deps().progress("checking", 0, 0)
+    cli.Deps().progress("downloading", 1, 2)
+    cli.Deps().progress("downloading", 2, 2)
+    assert screen.getvalue() == ("checking...\n\r\x1b[Kdownloading 1/2\r\x1b[Kdownloading 2/2\n")
+
+
+def test_progress_in_a_log_is_a_few_lines(capsys: pytest.CaptureFixture[str]) -> None:
+    for done in range(1, 61):
+        cli.Deps().progress("downloading", done, 60)
+    assert capsys.readouterr().err.splitlines() == [
+        "downloading 25/60",
+        "downloading 50/60",
+        "downloading 60/60",
+    ]

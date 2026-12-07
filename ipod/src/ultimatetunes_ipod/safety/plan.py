@@ -9,7 +9,7 @@ before it is either new and unreferenced (music, images) or replaced atomically.
 written to a temporary name beside its destination, flushed, then renamed over it.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -122,7 +122,12 @@ def check_space(plan: Plan, volume_root: Path, fs: FileSystem) -> None:
         raise InsufficientSpaceError(required, free)
 
 
-def execute(plan: Plan, volume_root: Path, fs: FileSystem | None = None) -> None:
+def execute(
+    plan: Plan,
+    volume_root: Path,
+    fs: FileSystem | None = None,
+    on_step: Callable[[int, int], None] | None = None,
+) -> None:
     """Carry the plan out. On a failure the files already renamed stay; nothing is half written.
 
     A failed step raises `WriteFailedError` after its temporary file is removed. The caller decides
@@ -141,3 +146,5 @@ def execute(plan: Plan, volume_root: Path, fs: FileSystem | None = None) -> None
             with suppress(OSError):
                 fs.remove(temp)
             raise WriteFailedError(index, step.target, error) from error
+        if on_step is not None:
+            on_step(index + 1, len(plan.steps))

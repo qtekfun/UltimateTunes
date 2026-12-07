@@ -29,6 +29,22 @@ def _write(text: str) -> None:
     sys.stdout.write(text + "\n")
 
 
+_EVERY = 25  # without a terminal, one counter line every this many
+
+
+def _progress(stage: str, done: int, total: int) -> None:
+    """On stderr. A terminal gets one line that counts up in place; a log gets a few lines."""
+    stream = sys.stderr
+    if not total:
+        stream.write(f"{stage}...\n")
+    elif stream.isatty():
+        end = "\n" if done == total else ""
+        stream.write(f"\r\x1b[K{stage} {done}/{total}{end}")
+    elif done == total or not done % _EVERY:
+        stream.write(f"{stage} {done}/{total}\n")
+    stream.flush()
+
+
 @dataclass
 class Deps:
     """What the commands use from outside, so tests can replace it."""
@@ -38,6 +54,7 @@ class Deps:
     now: Callable[[], datetime] = lambda: datetime.now(UTC)
     server: Callable[[str, str], engine.Remote] = Server
     cover: engine.Cover = field(default=media.cover)
+    progress: engine.Progress = _progress
 
 
 def state_dir(env: Mapping[str, str]) -> Path:
@@ -143,6 +160,7 @@ def _sync(args: argparse.Namespace, env: Mapping[str, str], deps: Deps) -> int:
         apply=args.apply,
         allow_shrink=args.allow_shrink,
         now=deps.now,
+        progress=deps.progress,
     )
     outcome = engine.run(options, deps.server(url, key), deps.cover)
     for line in outcome.plan:
