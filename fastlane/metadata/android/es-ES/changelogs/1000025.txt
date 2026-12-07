@@ -1,0 +1,1 @@
+Instalador y correcciones de la sincronización experimental con iPod. La app en sí no cambia.
