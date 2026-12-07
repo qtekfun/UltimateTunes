@@ -1,0 +1,1 @@
+Soporte experimental en el servidor para sincronizar un iPod nano. La app en sí no cambia.
