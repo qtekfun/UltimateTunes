@@ -28,6 +28,7 @@ from ultimatetunes_ipod.itunes import cdb_writer, container, entries, sqlite_set
 from ultimatetunes_ipod.itunes.container import SignatureStatus
 from ultimatetunes_ipod.safety import backup, layout, restore
 from ultimatetunes_ipod.safety.errors import Unsupported
+from ultimatetunes_ipod.safety.fs import FileSystem
 from ultimatetunes_ipod.safety.identify import DeviceInfo, Model, identify
 from ultimatetunes_ipod.safety.lock import VolumeLock
 from ultimatetunes_ipod.safety.plan import SyncOutput, build_plan, execute
@@ -74,6 +75,7 @@ class Options:
     urandom: Callable[[int], bytes] = os.urandom
     pid: int = field(default_factory=os.getpid)
     progress: Progress = _quiet
+    fs: FileSystem | None = None  # how the plan is written; None: the real file system
 
 
 @dataclass
@@ -279,11 +281,10 @@ def _change(
     downloaded = _download(session, diff.add, options.state_dir / "work", outcome)
     if options.replace_all and len(downloaded) < len(diff.add):
         raise SyncError("a download failed, so nothing was removed or written; try again")
-    options.progress("preparing the new library", 0, 0)
     built = _build(options, device, diff, downloaded, cover_of)
     output = build_plan(built.output)
     writing = partial(options.progress, "writing to the iPod, do not unplug it")
-    execute(output, options.volume, on_step=writing)
+    execute(output, options.volume, options.fs, on_step=writing)
     options.progress("checking the iPod", 0, 0)
     _verify(options, built.dbids)
     return len(downloaded)
@@ -356,7 +357,8 @@ def _build(
     covers = _Covers(images, cover_of, {t.location for t in tracks}, options.now())
     music: dict[str, Path] = {}
     dbids: set[int] = set()
-    for item in diff.add:
+    for number, item in enumerate(diff.add, start=1):
+        options.progress("preparing the new library", number, len(diff.add))
         path = files.get(item.id)
         if path is None:
             continue
@@ -367,7 +369,8 @@ def _build(
         dbids.add(new.dbid)
         next_id += 2
     # Removals last: a new track is built from one that is already there.
-    for gone in diff.remove:
+    for number, gone in enumerate(diff.remove, start=1):
+        options.progress("taking tracks off the library", number, len(diff.remove))
         tree = cdb_writer.remove_track(tree, gone.track_id)
         extras.pop(gone.dbid, None)
         image = old[gone.dbid].artwork_id
