@@ -67,6 +67,18 @@ def test_sources_resolve_in_order_without_duplicates(
     assert ids(manifest(client, device["id"])) == [track(n) for n in (5, 4, 2, 1, 3)]
 
 
+def test_the_library_source_is_every_ready_song_once(client: TestClient) -> None:
+    device = register(client)
+    everything = {"kind": "library", "id": "library"}
+    set_sources(client, device["id"], [everything])
+    whole = ids(manifest(client, device["id"]))
+    assert sorted(whole) == [track(n) for n in range(1, 6)]  # 6 pending, 7 merged
+    set_sources(client, device["id"], [STARRED, everything])
+    picked_first = ids(manifest(client, device["id"]))
+    assert picked_first[:2] == [track(5), track(1)]
+    assert sorted(picked_first) == sorted(whole)
+
+
 def test_starred_are_the_callers_own_newest_first(client: TestClient) -> None:
     ana = register(client)
     set_sources(client, ana["id"], [STARRED])

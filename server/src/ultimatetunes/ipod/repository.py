@@ -239,6 +239,16 @@ class IpodRepository(Repository):
             (album_id,),
         )
 
+    def library_tracks(self) -> list[TrackRow]:
+        """Every song, by artist and album (so a size cap keeps whole albums)."""
+        return self.all(
+            TrackRow,
+            f"{_TRACK} WHERE{_READY}"
+            " ORDER BY LOWER(COALESCE(ar.name, t.artist_name)),"
+            " LOWER(COALESCE(t.album_name, '')), COALESCE(t.disc_number, 0),"
+            " COALESCE(t.track_number, 0), t.title, t.id",
+        )
+
     def starred_tracks(self, user_id: str) -> list[TrackRow]:
         """The caller's favourites, the newest first (so a size cap keeps the latest)."""
         return self.all(

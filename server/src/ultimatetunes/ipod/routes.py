@@ -39,7 +39,7 @@ class _Registration(_Body):
 
 
 class _Source(_Body):
-    kind: Literal["playlist", "album", "starred"]
+    kind: Literal["playlist", "album", "starred", "library"]
     id: str = Field(min_length=1, max_length=80)
 
 

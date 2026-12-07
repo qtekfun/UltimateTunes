@@ -35,6 +35,7 @@ from ultimatetunes.web.security import PREFIX
 router = APIRouter(route_class=WebRoute)
 IPODS = PREFIX + "/ipods"
 STARRED = "starred"
+LIBRARY = "library"
 GIB = 1024**3
 MAX_GIB = 4096
 MAX_SOURCES = 200  # the same limit as the API (contracts/openapi/ut-v1.yaml)
@@ -139,6 +140,8 @@ async def save(request: Request, post: PostedDep, device_id: ItemId) -> Response
         sources.append(SourceRow("starred", STARRED))
     sources += [SourceRow("playlist", str(v)) for v in post.form.getlist("playlist")]
     sources += [SourceRow("album", str(v)) for v in post.form.getlist("album")]
+    if post.get("library"):  # last: with a size limit, what was picked by hand goes first
+        sources.append(SourceRow("library", LIBRARY))
     if len(sources) > MAX_SOURCES:
         return await _ipods_page(request, me, error=ERRORS["sources"], status=400)
     await run_in_threadpool(

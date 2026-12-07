@@ -48,6 +48,7 @@ def test_the_page_lists_only_my_ipods_and_saves_what_they_carry(
             "name": "Kitchen pod",
             "max_gb": "8",
             "starred": "1",
+            "library": "1",
             "album": album,
         }
         r = ana.post(f"/web/ipods/{mine}/settings", data=form)
@@ -60,9 +61,11 @@ def test_the_page_lists_only_my_ipods_and_saves_what_they_carry(
         assert {(s["kind"], s["id"]) for s in device["sources"]} == {
             ("starred", "starred"),
             ("album", album),
+            ("library", "library"),
         }
         after = ana.get("/web/ipods?done=saved").text
         assert "Saved." in after
+        assert 'name="library" value="1" checked>' in after
         assert after.count(f'value="{album}"') == 1  # listed once, ticked
         assert f'name="album" value="{album}" checked>' in after
         many = {**form, "album": [f"a{n}" for n in range(201)]}

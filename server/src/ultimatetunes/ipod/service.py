@@ -17,6 +17,7 @@ from ultimatetunes.ipod.repository import DeviceRow, IpodRepository, SourceRow, 
 
 MAX_DEVICES = 20
 STARRED = "starred"
+LIBRARY = "library"
 Obj = dict[str, object]
 
 
@@ -132,6 +133,8 @@ class IpodService:
     def _check_source(repo: IpodRepository, user_id: str, source: SourceRow) -> None:
         if source.kind == "starred":
             ok = source.source_id == STARRED
+        elif source.kind == "library":
+            ok = source.source_id == LIBRARY
         elif source.kind == "playlist":
             ok = repo.playlist_visible(user_id, source.source_id)
         else:
@@ -185,6 +188,8 @@ class IpodService:
         for source in sources:
             if source.kind == "starred":
                 found = repo.starred_tracks(user_id)
+            elif source.kind == "library":
+                found = repo.library_tracks()
             elif source.kind == "playlist":
                 visible = repo.playlist_visible(user_id, source.source_id)
                 found = repo.playlist_tracks(source.source_id) if visible else []

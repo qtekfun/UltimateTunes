@@ -24,6 +24,7 @@
       <label>{{ _("Size limit (GB, empty for none)") }}<input name="max_gb" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="{{ (d.maxBytes // gib) if d.maxBytes else "" }}"></label>
       <fieldset>
         <legend>{{ _("Carries") }}</legend>
+        <label class="choice"><input type="checkbox" name="library" value="1"{% if "library" in sel %} checked{% endif %}> {{ _("The whole library") }}</label>
         <label class="choice"><input type="checkbox" name="starred" value="1"{% if "starred" in sel %} checked{% endif %}> {{ _("Favourites") }}</label>
         {% for p in playlists %}
         <label class="choice"><input type="checkbox" name="playlist" value="{{ p.id }}"{% if p.id in sel %} checked{% endif %}> {{ p.name }}</label>
