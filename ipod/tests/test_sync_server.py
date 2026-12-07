@@ -158,3 +158,40 @@ def test_report_posts_json() -> None:
     request = transport.seen[0]
     assert request.get_method() == "POST"
     assert request.full_url.endswith("/devices/d/reports")
+
+
+def test_a_download_larger_than_the_manifest_is_cut_short(tmp_path: Path) -> None:
+    data = b"x" * 3_000_000
+    api, _ = server(data)
+    target = tmp_path / "a.m4a"
+    with pytest.raises(ServerError, match="does not match"):
+        api.download("t1", target, 1000, hashlib.sha256(data).hexdigest())
+    assert not target.exists()
+
+
+def test_an_oversized_answer_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("ultimatetunes_ipod.sync.server._MAX_JSON", 10)
+    api, _ = server(b"[" + b"0," * 20 + b"0]")
+    with pytest.raises(ServerError, match="too large"):
+        api.manifest("d")
+
+
+def test_numbers_outside_what_the_device_stores_become_zero() -> None:
+    track = parse_track({"id": "a", "durationMs": 2**40, "year": -3, "trackNumber": 7})
+    assert (track.duration_ms, track.year, track.track_number) == (0, 0, 7)
+
+
+def test_redirects_are_refused_so_the_key_never_follows_one() -> None:
+    from ultimatetunes_ipod.sync.server import _NoRedirect  # noqa: PLC0415
+
+    request = urllib.request.Request("https://tunes.example/x")
+    request.add_header("X-Api-Key", KEY)
+    handler = _NoRedirect()
+    target = "https://evil.example/"
+    assert handler.redirect_request(request, None, 302, "Found", {}, target) is None
+    # urllib turns that None into the 302 itself (an HTTPError), which `_request` reports.
+    http = urllib.error.HTTPError("https://tunes.example/x", 302, "Found", {}, None)  # type: ignore[arg-type]
+    api, _ = server(http)
+    with pytest.raises(ServerError) as info:
+        api.manifest("d")
+    assert info.value.status == 302

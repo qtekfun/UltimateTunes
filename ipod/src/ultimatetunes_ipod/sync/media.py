@@ -34,8 +34,11 @@ def cover(path: Path, runner: Runner = run, ffmpeg: str = "ffmpeg") -> RawImage 
     status, pixels = runner(
         [
             ffmpeg,
+            "-nostdin",
             "-v",
             "error",
+            "-protocol_whitelist",
+            "file",
             "-i",
             f"file:{path}",
             "-map",

@@ -108,4 +108,29 @@ entry per track in the order of the library it had. The helper reads it before w
 changes once tracks are added or removed), reports the plays of its own tracks in the sync report,
 then renames the file to `Play Counts.bak`. Plays that could not be delivered are kept in the state
 folder and sent with the next report. A file whose size does not match the library is ignored.
-Ratings are not reported: the contract only has a count and a time.
+Ratings are not reported: the contract only has a count and a time, and the server keeps no
+ratings (SPEC: none in v1).
+
+The server merges them in `IpodService.report` like a played scrobble: one `play_history` row
+(client `ipod:<device id>`) and `user_track_stats` plus the count, the latest time kept, never
+later than now. A play of a track that is not in the library is skipped. The same device, track
+and time is merged once, so a replayed report counts once. One entry is limited to 100 000 plays.
+
+## Security review (helper and server side)
+
+Reviewed on 2026-12-07, all fixed in the same change:
+
+- **Redirects:** `urllib` resends custom headers to the target of a redirect, so a redirect to
+  another host (or to plain http) would have carried the API key. The helper's opener now refuses
+  every redirect.
+- **Unbounded input:** a download stops at the size the manifest promised (it was read to the end
+  before the check); a JSON answer is limited to 32 MiB; the numbers of the manifest are limited
+  to what the device library stores (a huge value would have broken the build after the backup).
+- **Local files:** the state folder (backups, pending plays) is created owner-only (`0700`); the
+  helper warns about a key file others can read; ffmpeg is run without stdin and with only the
+  `file` protocol.
+- **Server:** play counts were reported but dropped (found by this review); now merged and bounded.
+- Checked and fine: restore only accepts manifest paths of the managed set; removed tracks are
+  deleted only through the name function and inside `iPod_Control/Music`; the device key is never
+  selected by a query; reports and deletes are scoped to the caller; the derived download is
+  limited to tracks of the caller's devices.

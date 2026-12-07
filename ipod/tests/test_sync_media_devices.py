@@ -21,6 +21,8 @@ def test_a_cover_is_raw_square_pixels(tmp_path: Path) -> None:
     assert image.width == media.SIZE
     assert calls[0][0] == "ffmpeg"
     assert "-map" in calls[0]
+    assert "-nostdin" in calls[0]
+    assert calls[0][calls[0].index("-protocol_whitelist") + 1] == "file"
     assert not any(part == "sh" for part in calls[0])
 
 

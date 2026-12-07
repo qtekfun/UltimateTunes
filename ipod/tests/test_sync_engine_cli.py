@@ -423,7 +423,7 @@ def test_python_dash_m_runs_the_command(monkeypatch: pytest.MonkeyPatch) -> None
     assert stop.value.code == 1
 
 
-def test_the_real_opener_goes_to_urllib(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_real_opener_is_the_one_that_refuses_redirects(monkeypatch: pytest.MonkeyPatch) -> None:
     import urllib.request  # noqa: PLC0415
 
     from ultimatetunes_ipod.sync import server  # noqa: PLC0415
@@ -434,7 +434,7 @@ def test_the_real_opener_goes_to_urllib(monkeypatch: pytest.MonkeyPatch) -> None
         seen.append(timeout)
         return "answer"
 
-    monkeypatch.setattr(urllib.request, "urlopen", fake)
+    monkeypatch.setattr(server._OPENER, "open", fake)
     request = urllib.request.Request("https://t.example/x")
     assert str(server._open(request, 5.0)) == "answer"
     assert seen == [5.0]
@@ -503,3 +503,30 @@ def test_plays_ride_along_with_a_library_change(tmp_path: Path) -> None:
     outcome = engine.run(options(tmp_path, apply=True), remote, lambda p: None)
     assert outcome.added == 1
     assert remote.reports[-1]["plays"] == [{"trackId": "a", "count": 3}]
+
+
+def test_a_key_file_other_users_can_read_is_warned_about(tmp_path: Path) -> None:
+    pod = volume(tmp_path)
+    keyfile = tmp_path / "key"
+    keyfile.write_text("topsecret\n", encoding="utf-8")
+    keyfile.chmod(0o644)
+    env = {"XDG_DATA_HOME": str(tmp_path / "data"), "UT_SERVER_URL": "https://t.example"}
+    out = Out()
+    cli.main(["sync", str(pod), "--key-file", str(keyfile)], env, deps(out, FakeRemote(item("a"))))
+    assert "can be read by other users" in out.text
+    assert "topsecret" not in out.text
+    keyfile.chmod(0o600)
+    out = Out()
+    cli.main(["sync", str(pod), "--key-file", str(keyfile)], env, deps(out, FakeRemote(item("a"))))
+    assert "can be read" not in out.text
+
+
+def test_the_state_folder_is_private(tmp_path: Path) -> None:
+    from ultimatetunes_ipod.sync import engine  # noqa: PLC0415
+
+    state = tmp_path / "a" / "state"
+    engine._private(state)
+    assert state.stat().st_mode & 0o777 == 0o700
+    state.chmod(0o755)
+    engine._private(state)  # an existing folder is tightened too
+    assert state.stat().st_mode & 0o777 == 0o700

@@ -85,3 +85,9 @@ def test_the_report_carries_times_and_keeps_the_excess_for_later() -> None:
     sent, rest = plays.to_report(many)
     assert len(sent) == plays.MAX_REPORTED
     assert len(rest) == 3
+
+
+def test_a_count_the_server_would_refuse_is_clamped() -> None:
+    sent, rest = plays.to_report({"a": plays.Play(plays.MAX_COUNT + 50, 0)})
+    assert sent == [{"trackId": "a", "count": plays.MAX_COUNT}]
+    assert rest == {}

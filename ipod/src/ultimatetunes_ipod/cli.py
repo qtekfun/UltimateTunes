@@ -120,15 +120,17 @@ def _restore(volume: Path, source: Path, yes: bool, deps: Deps) -> int:
     return OK
 
 
-def _key(args: argparse.Namespace, env: Mapping[str, str]) -> str:
+def _key(args: argparse.Namespace, env: Mapping[str, str], deps: Deps) -> str:
     if args.key_file is not None:
+        if args.key_file.stat().st_mode & 0o077:
+            deps.out(f"warning: {args.key_file} can be read by other users; run chmod 600 on it")
         return str(args.key_file.read_text(encoding="utf-8").strip())
     return env.get("UT_API_KEY", "")
 
 
 def _sync(args: argparse.Namespace, env: Mapping[str, str], deps: Deps) -> int:
     url = args.server or env.get("UT_SERVER_URL", "")
-    key = _key(args, env)
+    key = _key(args, env, deps)
     if not url or not key:
         deps.out(
             "sync needs the server (--server or UT_SERVER_URL) and a key (--key-file or UT_API_KEY)"

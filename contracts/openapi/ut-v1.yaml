@@ -3982,6 +3982,7 @@ components:
         count:
           type: integer
           minimum: 1
+          maximum: 100000
         lastPlayedAt:
           type: string
           format: date-time

@@ -194,13 +194,12 @@ def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
     session = _Session(options, remote, device_id, started)
     if not (diff.add or diff.remove):
         outcome.status = "ok"
-        if found or plays.load(options.state_dir / plays.PENDING):
-            with VolumeLock(options.volume, clock=options.now, pid=options.pid):
-                _deliver(session, found, outcome)
+        _only_plays(session, found, outcome)
         return outcome
 
+    _private(options.state_dir)
     work = options.state_dir / "work"
-    work.mkdir(parents=True, exist_ok=True)
+    work.mkdir(exist_ok=True)
     with VolumeLock(options.volume, clock=options.now, pid=options.pid):
         dest = _free_folder(options.state_dir / "backups", started.strftime("%Y%m%d-%H%M%S"))
         backup(options.volume, dest, options.now)
@@ -228,6 +227,15 @@ def run(options: Options, remote: Remote, cover_of: Cover) -> Outcome:
     _prune(options.state_dir / "backups")
     _deliver(session, found, outcome)
     return outcome
+
+
+def _only_plays(session: _Session, found: dict[str, plays.Play], outcome: Outcome) -> None:
+    """Nothing to add or remove: still hand over the plays, under the lock, if there are any."""
+    options = session.options
+    if found or plays.load(options.state_dir / plays.PENDING):
+        _private(options.state_dir)
+        with VolumeLock(options.volume, clock=options.now, pid=options.pid):
+            _deliver(session, found, outcome)
 
 
 def _deliver(session: _Session, found: dict[str, plays.Play], outcome: Outcome) -> None:
@@ -328,6 +336,12 @@ def _build(
         itunes_cdb=container.seal(cdb, tree, info.guid, options.urandom(23)),
     )
     return _Built(output, dbids)
+
+
+def _private(folder: Path) -> None:
+    """The state folder holds copies of the device's library and its identifiers: owner only."""
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    folder.chmod(0o700)
 
 
 def _free_folder(parent: Path, name: str) -> Path:
