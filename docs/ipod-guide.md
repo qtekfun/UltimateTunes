@@ -50,7 +50,7 @@ One line, no root and no pipx. You need Python 3.13 or newer (any newer one work
 (Fedora: `sudo dnf install ffmpeg-free`; Debian or Ubuntu: `sudo apt install ffmpeg python3-venv`).
 
 ```
-curl -fsSL https://raw.githubusercontent.com/qtekfun/UltimateTunes/v1.0.0-rc.25/tools/install-ipod.sh | sh
+curl -fsSL https://raw.githubusercontent.com/qtekfun/UltimateTunes/v1.0.0-rc.26/tools/install-ipod.sh | sh
 ultimatetunes-ipod --help
 ```
 
@@ -60,7 +60,7 @@ virtual environment (`~/.local/share/ultimatetunes-ipod-app`) and links `ultimat
 a compromised release, so read the script first if you want to (it is short). Options go after `sh -s --`:
 
 ```
-curl -fsSL <the same address> | sh -s -- --version 1.0.0-rc.25   # a given release (default: the newest)
+curl -fsSL <the same address> | sh -s -- --version 1.0.0-rc.26   # a given release (default: the newest)
 curl -fsSL <the same address> | sh -s -- --uninstall             # remove it; backups are kept
 ```
 
