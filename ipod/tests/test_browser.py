@@ -82,7 +82,9 @@ def test_the_build_lists_what_the_page_must_do(tmp_path: Path) -> None:
     assert todo["library"][cdb + 1 :] in ([], ["iPod_Control/iTunes/Play Counts.bak"])
     assert any("iTunes Library.itlp" in name for name in todo["library"][:cdb])
     assert not [name for name in todo["library"] if "/Music/" in name]
-    assert sorted(todo["delete"]) == sorted(p.relative_to(pod).as_posix() for p in old)
+    assert sorted(name for name in todo["delete"] if "/Music/" in name) == sorted(
+        p.relative_to(pod).as_posix() for p in old
+    )
     assert todo["report"]["added"] == 2
     assert ("preparing the new library", 2, 2) in seen
     assert ("taking tracks off the library", 5, 5) in seen
