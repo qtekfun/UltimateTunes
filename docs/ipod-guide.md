@@ -15,7 +15,7 @@ The pieces:
 1. **The server** keeps an AAC copy of every track you want on the iPod (your library files are
    never touched or transcoded) and serves them.
 2. **The page *iPods*** (Settings → iPods in the web player) says what goes on each iPod:
-   favourites, playlists, albums, and a size limit.
+   the whole library, or favourites, playlists and albums, and a size limit.
 3. **The helper** (`ultimatetunes-ipod`), a small command you run on the computer the iPod is
    plugged into. It downloads the copies, writes them into the iPod's library and brings the play
    counts back.
@@ -79,8 +79,10 @@ ultimatetunes-ipod scan
 ultimatetunes-ipod sync /run/media/$USER/IPOD --server https://tunes.example --key-file ~/.ut-key --name "My nano"
 ```
 
-Open **Settings → iPods** in the web player: your iPod is listed. Tick the favourites, playlists
-and albums you want, set a size limit if you like, and save. The server starts making the copies
+Open **Settings → iPods** in the web player: your iPod is listed. Tick **The whole library**, or
+the favourites, playlists and albums you want, set a size limit if you like, and save. With the
+whole library, check that the server's `UT_IPOD_DERIVED_BUDGET_BYTES` has room for a copy of every
+song (about 8 MB each). The server starts making the copies
 (a few seconds per track). A track whose copy is not ready yet is simply left for the next sync;
 the dry run counts it as "waiting for a copy".
 

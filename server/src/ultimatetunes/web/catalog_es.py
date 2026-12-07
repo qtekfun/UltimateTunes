@@ -14,6 +14,7 @@ ES: dict[str, str] = {
     "Close": "Cerrar",
     "Delete playlist": "Borrar la lista",
     "Favourites": "Favoritos",
+    "The whole library": "Toda la biblioteca",
     "Fetching from YouTube Music…": "Obteniendo de YouTube Music…",
     "Go to album": "Ir al álbum",
     "Go to artist": "Ir al artista",

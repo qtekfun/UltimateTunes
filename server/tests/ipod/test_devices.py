@@ -151,6 +151,7 @@ def test_update_replaces_name_sources_and_cap(client: TestClient) -> None:
     "source",
     [
         {"kind": "starred", "id": "mine"},
+        {"kind": "library", "id": "all"},
         {"kind": "playlist", "id": GONE},
         {"kind": "playlist", "id": THEIRS},  # private to Ben
         {"kind": "album", "id": GONE},
