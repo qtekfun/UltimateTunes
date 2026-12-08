@@ -447,6 +447,7 @@
   }
 
   async function apply() {
+    if (!current || !current.plan) return; // nothing was compared: there is nothing to apply
     // The same guard as the command line's --allow-shrink: ask before taking most of them off.
     const { remove, keep } = current.plan;
     if (remove > keep && !window.confirm(`${message("shrink")} ${remove}`)) return;
