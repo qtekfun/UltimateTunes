@@ -89,6 +89,16 @@ def test_download_a_song_and_follow_its_state(
     assert ready.json()["state"] == "ready"
 
 
+@pytest.mark.parametrize(("form", "priority"), [({"reason": "prefetch"}, 50), ({}, 30)])
+def test_the_songs_coming_up_are_asked_for_ahead_of_the_rest(
+    client: TestClient, ana: str, services: Services, form: dict[str, str], priority: int
+) -> None:
+    r = client.post(f"/web/api/request/{EXTERNAL}", data=form, headers={"X-CSRF-Token": ana})
+    assert r.status_code == 202
+    with services.db.read() as conn:
+        assert conn.execute("SELECT priority FROM jobs").scalar() == priority
+
+
 def test_download_needs_csrf_and_a_song(client: TestClient, ana: str) -> None:
     assert client.post(f"/web/api/request/{EXTERNAL}").status_code == 403
     r = client.post(f"/web/api/request/{ALBUM}", headers={"X-CSRF-Token": ana})
