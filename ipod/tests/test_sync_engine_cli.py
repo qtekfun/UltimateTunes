@@ -331,6 +331,22 @@ def test_a_full_sync_adds_then_removes_and_the_device_stays_valid(tmp_path: Path
     assert len(entries.read_tracks(tree)) == 5
 
 
+def test_an_empty_library_can_be_filled(tmp_path: Path) -> None:
+    from ultimatetunes_ipod.itunes import cdb_writer, container, entries  # noqa: PLC0415
+    from ultimatetunes_ipod.safety.identify import identify  # noqa: PLC0415
+
+    pod = full_volume(tmp_path)
+    empty = nano6()
+    for track in entries.read_tracks(empty):
+        empty = cdb_writer.remove_track(empty, track.track_id)
+    (pod / "iPod_Control/iTunes/iTunesCDB").write_bytes(sv.sealed(empty))
+    outcome = engine.run(options(tmp_path, apply=True), Copies(item("a"), item("b")), picture)
+    assert (outcome.status, outcome.added) == ("ok", 2)
+    tree = container.body((pod / "iPod_Control/iTunes/iTunesCDB").read_bytes())
+    assert len(entries.read_tracks(tree)) == 2
+    assert identify(pod).signature.value == "valid"
+
+
 def test_one_failed_download_is_partial_and_the_rest_is_written(tmp_path: Path) -> None:
     pod = full_volume(tmp_path)
     remote = Copies(item("a"), item("b"), bad="a")
