@@ -110,7 +110,8 @@ the favourites, playlists and albums you want, set a size limit if you like, and
 whole library, check that the server's `UT_IPOD_DERIVED_BUDGET_BYTES` has room for a copy of every
 song (about 8 MB each). The server starts making the copies
 (a few seconds per track). A track whose copy is not ready yet is simply left for the next sync;
-the dry run counts it as "waiting for a copy".
+the dry run counts it as "waiting for a copy". A song already on the iPod whose copy the server is making
+again stays there meanwhile.
 
 ## 5. Sync
 
