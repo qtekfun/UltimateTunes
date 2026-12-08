@@ -1,0 +1,1 @@
+Fixes for the web player and the iPod sync. The app itself is unchanged.
