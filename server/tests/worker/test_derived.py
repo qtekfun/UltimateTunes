@@ -361,6 +361,37 @@ async def test_the_loop_makes_a_copy_when_no_download_waits(
     assert await loop_worker._idle(NoJob(None)) == 0.5
 
 
+async def test_a_copies_only_worker_never_asks_for_downloads(
+    clock: FakeClock, tmp_path: Path
+) -> None:
+    from ultimatetunes.worker.loop import Worker  # noqa: PLC0415
+    from ultimatetunes.worker.settings import WorkerSettings  # noqa: PLC0415
+
+    made = DerivedWorker(
+        api=Api(claim()),
+        runner=None,  # type: ignore[arg-type]
+        clock=clock,
+        settings=default_settings(tmp_path / "music", tmp_path / "staging", tmp_path / "derived"),
+        worker_id="w2",
+        make=ok,
+    )
+    only = Worker(
+        api=None,  # type: ignore[arg-type]  # any call to the download api would fail
+        downloader=None,  # type: ignore[arg-type]
+        archiver=None,  # type: ignore[arg-type]
+        staging=None,  # type: ignore[arg-type]
+        library=None,  # type: ignore[arg-type]
+        settings=WorkerSettings(worker_downloads=False, poll_interval_s=0.5),
+        worker_id="w2",
+        derived=made,
+        clock=clock,
+    )
+    await only.housekeeping()  # no status report, no yt-dlp update
+    assert await only.run_once() == 0.0
+    made.api = Api(None)
+    assert await only.run_once() == 0.5
+
+
 async def test_build_worker_makes_copies_only_when_enabled(
     settings: Settings, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

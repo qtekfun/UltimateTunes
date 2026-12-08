@@ -136,6 +136,34 @@ services:
       retries: 3
       start_period: 10s
 
+  # Optional second worker that only makes the iPod copies (`COMPOSE_PROFILES=ipod`), so that
+  # they do not wait for the downloads. Leave `UT_IPOD_DERIVE_ENABLED` unset for `worker` then.
+  # It needs no way out to the Internet: only `internal`, to reach the api.
+  copies:
+    <<: *hardening
+    profiles: [ipod]
+    command: ["worker"]
+    mem_limit: 768m
+    cpus: 1.0
+    ulimits:
+      nofile: {soft: 1024, hard: 1024}
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      - ${UT_MUSIC_PATH:?set UT_MUSIC_PATH}:/music:ro
+      - staging:/staging
+      - ipod_derived:/ipod-derived
+    environment:
+      UT_WORKER_DOWNLOADS: "false"
+      UT_IPOD_DERIVE_ENABLED: "true"
+      UT_IPOD_DERIVED_DIR: /ipod-derived
+      UT_API_URL: http://api:8045
+    secrets:
+      - source: worker_token
+        target: ut_worker_token
+    networks: [internal]
+
   worker:
     <<: *hardening
     command: ["worker"]
