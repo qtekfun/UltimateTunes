@@ -9,6 +9,17 @@ All notable changes to UltimateTunes (server and app share one version). Written
 
 ## [Unreleased]
 
+## [1.0.0-rc.33] - 2026-12-08
+
+Release candidate of 1.0: choose single songs for the iPod. The app itself is unchanged.
+
+### Added
+- Web: single songs can be put on an iPod, with a search by title, artist or album, next to the whole library, favourites, playlists and albums. The page says how many songs are chosen and about how big they are.
+- Web: "iPods" is in the side menu, and what goes on the iPod is chosen above the sync.
+
+### Fixed
+- Web: after a sync, "Sync now" stays in sight while there is something else to copy, without choosing the iPod again.
+
 ## [1.0.0-rc.32] - 2026-12-08
 
 Release candidate of 1.0: the web asks for the next songs ahead, and the iPod copies can have a worker of their own. The app itself is unchanged.
