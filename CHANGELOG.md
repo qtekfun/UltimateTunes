@@ -9,6 +9,14 @@ All notable changes to UltimateTunes (server and app share one version). Written
 
 ## [Unreleased]
 
+## [1.0.0-rc.30] - 2026-12-08
+
+Release candidate of 1.0: no more audio glitches on the iPod.
+
+### Fixed
+- iPod sync: some songs played with glitches on the device. The copies are now encoded without perceptual noise substitution. After updating, the server makes every copy again as the iPod page asks for them, which takes a while on a large library, and the next sync replaces the songs on the iPod.
+- Web: starting a radio from the song that is playing no longer starts it over.
+
 ## [1.0.0-rc.29] - 2026-12-08
 
 Release candidate of 1.0: the iPod sync survives network cuts.
