@@ -531,6 +531,33 @@
       .catch((r) => showError(r));
   }
 
+  // The next songs of the queue are asked for, as the app does (RF-12), so that they are ready
+  // when their turn comes. Each one once: a refusal is not worth repeating on every change.
+  const AHEAD = 3;
+  const asked = new Set();
+
+  function prefetch() {
+    const playing = current();
+    if (!playing) {
+      return;
+    }
+    for (let step = 1; step <= AHEAD; step += 1) {
+      const at = index + step;
+      const song = queue[repeat === "all" ? at % queue.length : at];
+      if (!song || song.id === playing.id || asked.has(song.id)) {
+        continue;
+      }
+      asked.add(song.id);
+      post("/web/api/request/" + encodeURIComponent(song.id), { reason: "prefetch" })
+        .then((r) => (r.ok ? r.json() : Promise.reject(r)))
+        .then((s) => {
+          updateBadges(song.id, s.state);
+          pollBadges();
+        })
+        .catch(() => undefined);
+    }
+  }
+
   // ------------------------------------------------------------------ queue panel
 
   function iconButton(act, i, label, path) {
@@ -553,6 +580,7 @@
   }
 
   function renderQueue() {
+    prefetch(); // every change of the queue goes through here
     const list = ui.queueList;
     list.replaceChildren();
     if (!queue.length) {

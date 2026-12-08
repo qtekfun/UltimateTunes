@@ -7,7 +7,7 @@
 - `GET /web/api/status/{id}` and `GET /web/api/states?id=...`: the download state of `yt:`
   songs, as `GET /ut/v1/tracks/{id}/status` (one, or up to `MAX_STATES` at once).
 - `POST /web/api/request/{id}`: keep (download) a song, as `POST /ut/v1/tracks/{id}/request`
-  with the same download gates.
+  with the same download gates; `reason=prefetch` for the songs coming up in the queue.
 - `POST /web/api/scrobble`: `scrobble` ("now playing", then "played").
 - `GET|HEAD /web/stream/{id}` and `/web/cover/{id}`: the OpenSubsonic `stream` (HTTP Range,
   streaming while downloading) and `getCoverArt` handlers.
@@ -80,8 +80,10 @@ async def track_states(
 
 @router.post(PREFIX + "/api/request/{id}", include_in_schema=False)
 async def request_track(request: Request, post: PostedDep, item_id: ItemId) -> Response:
-    """Keeps a song in the library (the app's "Download"), as `POST /ut/v1/tracks/{id}/request`
-    with `reason: keep`: the caller's download gates apply."""
+    """Keeps a song in the library (the app's "Download"), as `POST /ut/v1/tracks/{id}/request`:
+    the caller's download gates apply. The player sends `reason=prefetch` for the next songs of
+    its queue, which go before the other downloads."""
+    reason: tracks.Reason = "prefetch" if post.get("reason") == "prefetch" else "keep"
     parse_kind(item_id, "song")
     svc = state(request).services
     set_caller(post.listener.user.id)
@@ -89,7 +91,7 @@ async def request_track(request: Request, post: PostedDep, item_id: ItemId) -> R
     record = await svc.catalog.track(target.payload) if isinstance(target, VirtualId) else None
     queued, found = await run_in_threadpool(
         partial(
-            tracks.request_in, svc, item_id, record, reason="keep", user_id=post.listener.user.id
+            tracks.request_in, svc, item_id, record, reason=reason, user_id=post.listener.user.id
         )
     )
     return JSONResponse(found.to_json(), status_code=202 if queued else 200)
