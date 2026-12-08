@@ -9,6 +9,17 @@ All notable changes to UltimateTunes (server and app share one version). Written
 
 ## [Unreleased]
 
+## [1.0.0-rc.29] - 2026-12-08
+
+Release candidate of 1.0: the iPod sync survives network cuts.
+
+### Fixed
+- Web: the iPod sync tries a download again after a network failure or a "too many requests" answer, and a sync that stops while copying carries on without copying the same songs again.
+- Web: "Sync now" after a failed sync reads the iPod again first.
+- Web and helper: a song already on the iPod is no longer removed while the server is making its copy again.
+- Web: the iPod page waits only for copies still being made, not for the ones that failed, so a failed copy no longer holds back the sync.
+- Web: the iPod page explains that on Linux the browser cannot open a drive mounted under `/run`, and what to do.
+
 ## [1.0.0-rc.28] - 2026-12-07
 
 Release candidate of 1.0: sync an iPod nano from the browser, with nothing to install.

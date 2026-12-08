@@ -5,8 +5,8 @@
 # Installs the iPod helper (`ultimatetunes-ipod`) from a release of UltimateTunes. No root, no
 # pipx: it makes its own virtual environment and links the command into ~/.local/bin.
 #
-#   curl -fsSL https://raw.githubusercontent.com/qtekfun/UltimateTunes/v1.0.0-rc.28/tools/install-ipod.sh | sh
-#   ... | sh -s -- --version 1.0.0-rc.28      # a given release (default: the newest one)
+#   curl -fsSL https://raw.githubusercontent.com/qtekfun/UltimateTunes/v1.0.0-rc.29/tools/install-ipod.sh | sh
+#   ... | sh -s -- --version 1.0.0-rc.29      # a given release (default: the newest one)
 #   ... | sh -s -- --uninstall                # remove it (the backups are never touched)
 #
 # The wheel is downloaded from the GitHub release and checked against the SHA-256 published next

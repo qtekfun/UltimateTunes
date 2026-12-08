@@ -59,7 +59,7 @@ Without a server, a debug build of the app has a demo mode (Connect screen, "Try
 An iPod nano 6th or 7th generation can be synced from your server on Linux, without iTunes. Turn on `UT_IPOD_DERIVE_ENABLED=true` on the server, choose what goes on each iPod in Settings, then install the helper on the computer the iPod is plugged into:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/qtekfun/UltimateTunes/v1.0.0-rc.28/tools/install-ipod.sh | sh
+curl -fsSL https://raw.githubusercontent.com/qtekfun/UltimateTunes/v1.0.0-rc.29/tools/install-ipod.sh | sh
 ultimatetunes-ipod scan
 ultimatetunes-ipod sync /run/media/$USER/IPOD --server https://tunes.example --key-file ~/.ut-key          # dry run
 ultimatetunes-ipod sync /run/media/$USER/IPOD --server https://tunes.example --key-file ~/.ut-key --apply  # writes
