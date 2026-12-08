@@ -287,12 +287,22 @@
     });
   }
 
+  // A radio from the song that is playing keeps it playing and replaces only what comes after it.
   function startRadio(seedId, seed) {
+    const fromCurrent = Boolean(seed && current() && current().id === seed.id);
     setStatus(text("Radio"));
     getJson("/web/api/radio/" + encodeURIComponent(seedId))
       .then((data) => {
         setStatus("");
         const songs = (data.songs || []).filter((s) => !seed || s.id !== seed.id);
+        const playing = current(); // the next song may have started while the radio was loading
+        if (fromCurrent && playing) {
+          if (songs.length) {
+            queue = queue.slice(0, index + 1).concat(songs.filter((s) => s.id !== playing.id));
+            renderQueue();
+          }
+          return;
+        }
         playList(seed ? [seed].concat(songs) : songs, 0);
       })
       .catch((r) => showError(r));
