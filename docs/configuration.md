@@ -180,6 +180,7 @@ The admin's own guide is [admin-guide.md](admin-guide.md); deployment examples a
 | `UT_WORKER_ID` | (unset) | worker | Stable name of this worker in the panel; unset uses the hostname and process id. |
 | `UT_LEASE_S` | `60` | worker | Lease asked for each claimed job; heartbeats come every third of it. A crashed worker's job goes to another one after the lease ends. |
 | `UT_POLL_INTERVAL_S` | `2` | worker | Wait before claiming again when the api is unreachable or did not say. |
+| `UT_WORKER_DOWNLOADS` | `true` | worker | `false` for a second worker that only makes the iPod copies (Compose profile `ipod`): no downloads, no yt-dlp, no canary, no status report. |
 | `UT_CLAIM_WAIT_S` | `8` | worker | Long poll: how long an idle claim asks the api to wait for a job; 0 polls instead. |
 | `UT_API_TIMEOUT_S` | `10` | worker | Timeout of one call to the api. |
 | `UT_API_RETRIES` | `3` | worker | Retries of an idempotent call to the api after a transport error or a 5xx. |

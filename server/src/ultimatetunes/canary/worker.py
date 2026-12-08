@@ -106,7 +106,7 @@ class CanaryWorker(Worker):
         return last is None or self.clock.now() - last >= interval
 
     async def housekeeping(self) -> None:
-        if self.canary_due():
+        if self.settings.worker_downloads and self.canary_due():
             await self.run_canary()
         await super().housekeeping()
 

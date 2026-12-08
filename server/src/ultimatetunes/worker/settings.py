@@ -113,6 +113,9 @@ class WorkerSettings(AreaSettings):
     worker_id: str | None = None
     # Lease asked for at claim; heartbeats come every third of it (contract).
     lease_s: int = Field(default=60, ge=15, le=300)
+    # False for a second worker that only makes the iPod copies: it takes no download, runs no
+    # yt-dlp, no canary and sends no status report (`UT_IPOD_DERIVE_ENABLED` turns the copies on).
+    worker_downloads: bool = True
     # Wait before claiming again when the api is unreachable or did not say (`Retry-After`).
     poll_interval_s: float = Field(default=2.0, gt=0, le=60)
     # Long poll (issue #55): an idle claim asks the api to hold it this long and answer as

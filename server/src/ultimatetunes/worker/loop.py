@@ -165,6 +165,8 @@ class Worker:
     async def run_once(self, stop: anyio.Event | None = None) -> float:
         """One claim and, if there is a job, its processing. Returns how long to wait before
         the next claim (0 right after a job)."""
+        if not self.settings.worker_downloads:
+            return await self._idle(NoJob(None))
         now = self.clock.monotonic()
         if self.paused_until > now:  # YouTube blocks us; the iPod copies do not need it
             return await self._idle(
@@ -389,6 +391,8 @@ class Worker:
     # ------------------------------------------------------------ housekeeping
 
     async def housekeeping(self) -> None:
+        if not self.settings.worker_downloads:
+            return
         now = self.clock.monotonic()
         if now >= self._next_status:
             self._next_status = now + self.settings.status_interval_s
@@ -470,7 +474,7 @@ def build_worker(settings: Settings, worker: WorkerSettings, client: httpx.Async
         library=library,
         settings=worker,
         worker_id=worker_id,
-        runtime=runtime,
+        runtime=runtime if worker.worker_downloads else None,
         derived=_derived_worker(settings, api, worker_id),
     )
 

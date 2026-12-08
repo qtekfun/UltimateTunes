@@ -29,7 +29,9 @@ UT_IPOD_DERIVE_ENABLED=true
 ```
 
 and restart (`docker compose up -d`). The compose file already mounts the volume for the copies.
-Copies are made in the background while nothing else is downloading, and kept within a disk
+Copies are made in the background while nothing else is downloading. For a large library you can
+add a second worker that only makes copies: set `COMPOSE_PROFILES=ipod` (add it to the profiles you
+already use) and leave `UT_IPOD_DERIVE_ENABLED` unset. They are kept within a disk
 budget (`UT_IPOD_DERIVED_BUDGET_BYTES`, 10 GiB by default; see [`configuration.md`](configuration.md)).
 Plan roughly 2 MB per minute of music.
 
