@@ -51,6 +51,7 @@ def test_audio_command_without_a_cover(roots: Roots) -> None:
     assert args[args.index("-i") + 1] == f"file:{src}"
     for flag, value in [
         ("-c:a", "aac"),
+        ("-aac_pns", "0"),
         ("-b:a", "256k"),
         ("-ar", "44100"),
         ("-ac", "2"),

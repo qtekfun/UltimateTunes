@@ -7,6 +7,8 @@
   input of the project (`tagging.ffmpeg.input_args`: a forced demuxer and whitelists, local
   files only), and its own metadata is dropped (`-map_metadata -1`); ours is written with
   `-metadata`.
+- **No perceptual noise substitution** (`-aac_pns 0`): the encoder has it on by default and an
+  iPod nano plays the substituted bands as audible glitches.
 - Tags are values of `key=value` arguments, so a value that starts with `-` can never be read
   as an option. They are cleaned anyway: control characters (newlines, NUL) become spaces and
   the length is capped; a value that ends up empty is left out.
@@ -221,6 +223,8 @@ def ffmpeg_args(  # noqa: PLR0913 - the inputs of one command line
         "-1",
         "-c:a",
         "aac",
+        "-aac_pns",
+        "0",
         "-b:a",
         BITRATE,
         "-ar",

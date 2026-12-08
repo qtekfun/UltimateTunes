@@ -7,14 +7,23 @@ from pathlib import Path
 import pytest
 
 from ultimatetunes.core.storage import LocalStore
-from ultimatetunes.ipod.derived_core.layout import check_sha256, derived_rel_path, work_rel_path
+from ultimatetunes.ipod.derived_core.layout import (
+    check_sha256,
+    derived_rel_path,
+    previous_rel_path,
+    work_rel_path,
+)
 
 SHA = "ab" + "0123456789" * 6 + "cd"
 TRACK = "0192a3b4-5c6d-7e8f-9012-3456789abcde"
 
 
 def test_layout_is_shard_id_and_sha8() -> None:
-    assert derived_rel_path(TRACK, SHA) == f"ab/{TRACK}-ab012345.m4a"
+    assert derived_rel_path(TRACK, SHA) == f"ab/{TRACK}-ab012345-r2.m4a"
+
+
+def test_the_first_recipe_had_another_path() -> None:
+    assert previous_rel_path(TRACK, SHA) == f"ab/{TRACK}-ab012345.m4a"
 
 
 def test_a_changed_source_has_a_new_path() -> None:
@@ -39,7 +48,7 @@ def test_hostile_track_ids_stay_one_safe_component(tmp_path: Path, hostile: str)
     rel = derived_rel_path(hostile, SHA)
     shard, name = rel.split("/")
     assert shard == "ab"
-    assert name.endswith("-ab012345.m4a")
+    assert name.endswith("-ab012345-r2.m4a")
     assert ".." not in rel.split("/")
     # The store accepts it and keeps it inside the root.
     assert LocalStore(tmp_path).local_path(rel).is_relative_to(tmp_path)
