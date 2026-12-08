@@ -11,7 +11,9 @@ byte. Layouts were learnt from a nano 6 and a nano 7 (opt-in test `tests/test_cd
   header is copied, the per-file fields are set from `NewTrack`, and the fields that describe the
   analysis of another file (gapless data, play counts, ...) are cleared. The child `mhod` strings
   follow the order the device vendor writes (title, artist, album, genre, location, ...); a tree
-  whose template carries the empty `mhod` types 19, 20 and 22 (nano 7) gets them too.
+  whose template carries the empty `mhod` types 19, 20 and 22 (nano 7) gets them too. The first
+  track of an empty library has no template: it starts from the few words that every track of a
+  nano 6 or of a nano 7 had in common.
 - The master playlist (`mhyp` with the master flag) lists every track as an `mhip` whose only child
   is an `mhod` type 100 holding the zero-based position. A nano 7 keeps the master in datasets 2
   and 3 and, in each, sorted indexes of it (`mhod` 52, one per sort type, each with an `mhod` 53
@@ -558,6 +560,22 @@ def _append_item(playlist: _Node, track: _Node) -> int:
 
 # -- tracks ----------------------------------------------------------------------------------
 
+# Header words with one value in every track read from a real device: (offset, value). The
+# per-file fields are not here, `_build_track` sets them.
+_BLANK_COMMON = ((0x14, 1), (0x7C, 0xFFFF0000), (0xA4, 1), (0xD0, 1), (0x20C, 2))
+_BLANK_NANO6 = ((0xB0, 0x00020000), (0x134, 0x80808000), (0x168, 0x20), (0x214, 0x100))
+_BLANK_NANO7 = ((0xB0, 0x00010000), (0x168, 1), (0x194, 0x01000000), (0x1EC, 1))
+
+
+def _blank_track(*, nano7: bool) -> _Node:
+    """The template for the first track of an empty library."""
+    header = bytearray(_MHIT_HEADER)
+    header[:4] = b"mhit"
+    header[4:8] = _MHIT_HEADER.to_bytes(4, "little")
+    for offset, value in _BLANK_COMMON + (_BLANK_NANO7 if nano7 else _BLANK_NANO6):
+        header[offset : offset + 4] = value.to_bytes(4, "little")
+    return _Node(header, children=[_string_mhod(_EMPTY_19, "")] if nano7 else [])
+
 
 def _build_track(template: _Node, new: NewTrack) -> _Node:
     header = bytearray(template.header)
@@ -618,22 +636,24 @@ def _track_mhods(template: _Node, new: NewTrack) -> list[_Node]:
     return [_string_mhod(kind, text) for kind, text in plan if text or kind in always]
 
 
-def add_track(tree: bytes, new: NewTrack) -> bytes:
+def add_track(tree: bytes, new: NewTrack, *, nano7: bool | None = None) -> bytes:
     """`tree` with `new` appended to the track list and to every master playlist.
 
-    The track is built from the last track of the tree (the tree must have one). A nano 7's sorted
-    indexes of the master get the new item at its sorted place.
+    The track is built from the last track of the tree. An empty library needs `nano7` (which of
+    the two models it is). A nano 7's sorted indexes of the master get the new item at its sorted
+    place.
     """
     new.validate()
     datasets = _parse(tree)
     tracks = _tracks(datasets)
-    if not tracks:
+    if not tracks and nano7 is None:
         message = "the tree has no track to use as a template"
         raise FormatError(message)
     if any(t.u32(_T_ID) == new.track_id or _u64(t.header, _T_DBID) == new.dbid for t in tracks):
         message = "a track with this id or database id already exists"
         raise ValueError(message)
-    track = _build_track(tracks[-1], new)
+    template = tracks[-1] if tracks else _blank_track(nano7=bool(nano7))
+    track = _build_track(template, new)
     tracks.append(track)
     by_id = _tracks_by_id(tracks)
     strings = _strings(track)

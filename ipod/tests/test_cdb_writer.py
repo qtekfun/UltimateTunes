@@ -397,6 +397,26 @@ def test_a_tree_without_tracks_has_no_template_to_add_from() -> None:
         cdb_writer.add_track(stripped, new_track())
 
 
+@pytest.mark.parametrize(
+    ("nano7", "extended_mhods", "word_at_168"), [(True, True, 1), (False, False, 0x20)]
+)
+def test_the_first_track_of_an_empty_library_needs_only_the_model(
+    nano7: bool, extended_mhods: bool, word_at_168: int
+) -> None:
+    empty = cdb_writer.remove_track(build(Master([SONGS[0]]), extended=nano7), 10)
+    tree = cdb_writer.add_track(empty, new_track(), nano7=nano7)
+    cdb_writer.check_tree(tree)
+    (only,) = entries.read_tracks(tree)
+    assert (only.track_id, only.title) == (new_track().track_id, new_track().title)
+    header = header_of(tree, only.track_id)
+    assert int.from_bytes(header[0x168:0x16C], "little") == word_at_168
+    assert int.from_bytes(header[0xD0:0xD4], "little") == 1
+    assert header[0x7E:0x80] == b"\xff\xff"
+    assert (19 in mhods_of(tree, only.track_id)) is extended_mhods
+    for _, master in masters(tree):
+        assert len(cdb_writer._items(master)) == 1
+
+
 def test_the_new_item_is_placed_where_a_full_sort_would_put_it() -> None:
     songs = [*SONGS, Song(20, "delta", "Vic", "Delta Album", "Jazz")]
     tree = cdb_writer.add_track(nano7(), new_track())

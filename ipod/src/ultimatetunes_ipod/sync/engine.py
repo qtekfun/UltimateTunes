@@ -365,7 +365,7 @@ def _build(
         if path is None:
             continue
         new, extra = _new_track(item, next_id, path, covers)
-        tree = cdb_writer.add_track(tree, new)
+        tree = cdb_writer.add_track(tree, new, nano7=info.model is Model.NANO_7)
         extras[new.dbid] = extra
         music[identity.music_key(new.location)] = path
         dbids.add(new.dbid)
