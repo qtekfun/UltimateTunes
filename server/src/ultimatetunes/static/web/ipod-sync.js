@@ -295,7 +295,11 @@
     const response = await fetch(`/web/cover/${encodeURIComponent(id)}`, {
       credentials: "same-origin",
     });
-    if (!response.ok) return;
+    if (!response.ok) {
+      if (response.status !== 429 && response.status < 500) return; // there is no cover
+      throw Object.assign(new Error(`${message("server")} (${response.status})`),
+        { status: response.status });
+    }
     const picture = await createImageBitmap(await response.blob());
     const side = Math.min(picture.width, picture.height);
     const pixels = sizes.map((size) => {
@@ -325,7 +329,7 @@
       .map((t) => t.coverArt))];
     for (const [number, id] of wanted.entries()) {
       count("covers", number + 1, wanted.length);
-      await drawCover(id, current.sizes);
+      await retried(() => drawCover(id, current.sizes));
     }
   }
 
@@ -376,9 +380,26 @@
 
   // -------------------------------------------------------------- write
 
+  // Hundreds of downloads take long enough for the network to blink (Wi-Fi, a VPN, a new
+  // interface) or for a proxy to say "slow down" (429), and one failure would undo them all: try
+  // again before giving up. Any other answer that says no (4xx) is not tried again.
+  const RETRY_AFTER_MS = [1000, 3000, 10000, 30000];
+
+  async function retried(task) {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await task();
+      } catch (error) {
+        const refused = error.status < 500 && error.status !== 429;
+        if (attempt === RETRY_AFTER_MS.length || refused) throw error;
+        await new Promise((resolve) => setTimeout(resolve, RETRY_AFTER_MS[attempt]));
+      }
+    }
+  }
+
   async function copyTrack(track) {
     const url = `/web/ipods/sync/tracks/${encodeURIComponent(track.trackId)}`;
-    const data = await (await server(url)).arrayBuffer();
+    const data = await retried(async () => (await server(url)).arrayBuffer());
     if (data.byteLength !== track.size || (await sha256(data)) !== track.sha256) {
       throw new Error(message("bad-download"));
     }
