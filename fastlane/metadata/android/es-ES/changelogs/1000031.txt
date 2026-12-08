@@ -1,0 +1,1 @@
+Arreglos en la sincronización del iPod desde la web. La app en sí no cambia.
