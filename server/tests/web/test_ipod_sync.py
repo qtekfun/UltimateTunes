@@ -3,6 +3,7 @@
 """What the browser's iPod sync asks of the server: session and CSRF only, own devices only,
 and the runtime files served from their own folder."""
 
+from importlib import resources
 from pathlib import Path
 
 import pytest
@@ -91,3 +92,19 @@ def test_only_the_worker_may_run_webassembly(client: TestClient) -> None:
     assert "'wasm-unsafe-eval'" in worker.headers["content-security-policy"]
     for url in ("/web/static/player.js", "/web/static/ipod-sync.js", "/web/login"):
         assert "wasm" not in client.get(url).headers["content-security-policy"], url
+
+
+def test_no_style_of_the_panel_shows_what_is_hidden() -> None:
+    """A rule as specific as `[hidden]` and placed after it would show the summary, with its
+    "Sync now" button, when there is nothing to apply."""
+    static = Path(str(resources.files("ultimatetunes"))) / "static" / "web"
+    rules = [
+        line
+        for sheet in static.glob("*.css")
+        for line in sheet.read_text(encoding="utf-8").splitlines()
+        if line.startswith(".ipod-sync [data-") and "display:" in line
+    ]
+    assert rules
+    for line in rules:
+        selector = line.split("{")[0].strip()
+        assert selector.endswith((":not([hidden])", ":empty")), selector
