@@ -179,7 +179,7 @@ def test_update_refuses_a_source_that_is_not_there(
         {"name": "x", "sources": []},  # all three are sent
         {"name": "x", "sources": [], "maxBytes": -1},
         {"name": "x", "sources": [], "maxBytes": "big"},
-        {"name": "x", "sources": [{"kind": "album", "id": ALBUM}] * 201, "maxBytes": None},
+        {"name": "x", "sources": [{"kind": "album", "id": ALBUM}] * 2001, "maxBytes": None},
         {"name": " ", "sources": [], "maxBytes": None},
     ],
 )

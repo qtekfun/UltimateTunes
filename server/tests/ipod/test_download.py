@@ -103,6 +103,9 @@ def test_every_kind_of_source_makes_the_track_reachable(
     put_copy(services, derived_dir, 2)
     created = register(client)
     assert client.get(url(5), headers=HEADERS).status_code == 404
+    set_sources(client, created["id"], [{"kind": "track", "id": track(5)}])
+    assert client.get(url(5), headers=HEADERS).status_code == 200
+    assert client.get(url(2), headers=HEADERS).status_code == 404
     set_sources(client, created["id"], [{"kind": "starred", "id": "starred"}])
     assert client.get(url(5), headers=HEADERS).status_code == 200
     set_sources(client, created["id"], [{"kind": "playlist", "id": MINE}])

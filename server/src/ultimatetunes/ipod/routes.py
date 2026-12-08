@@ -39,13 +39,13 @@ class _Registration(_Body):
 
 
 class _Source(_Body):
-    kind: Literal["playlist", "album", "starred", "library"]
+    kind: Literal["playlist", "album", "starred", "library", "track"]
     id: str = Field(min_length=1, max_length=80)
 
 
 class _Settings(_Body):
     name: str = Field(min_length=1, max_length=80, pattern=r"\S")
-    sources: list[_Source] = Field(max_length=200)
+    sources: list[_Source] = Field(max_length=2000)
     max_bytes: int | None = Field(alias="maxBytes", ge=0)
 
 

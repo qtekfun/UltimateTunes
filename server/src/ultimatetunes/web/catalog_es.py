@@ -295,9 +295,18 @@ ES: dict[str, str] = {
     "Never synced.": "Nunca sincronizado.",
     "Size limit (GB, empty for none)": "Límite de tamaño (GB, vacío para ninguno)",
     "Carries": "Lleva",
-    "Choose at most 200 playlists and albums.": "Elige como mucho 200 listas y álbumes.",
     "Save": "Guardar",
     "Remove this iPod": "Quitar este iPod",
+    "Chosen: %(songs)s songs, about %(size)s GB.": (
+        "Elegidas: %(songs)s canciones, unos %(size)s GB."
+    ),
+    "What you untick leaves the iPod on the next sync.": (
+        "Lo que desmarques se quita del iPod en la siguiente sincronización."
+    ),
+    "Find by title, artist or album": ("Buscar por título, artista o álbum"),
+    "Choose at most 2000 songs, playlists and albums.": (
+        "Elige como máximo 2000 canciones, listas y álbumes."
+    ),
     "No iPods yet.": "Todavía no hay iPods.",
     "The last sync of this iPod did not finish. Put the previous library back, then choose it"
     " again.": (
@@ -322,9 +331,9 @@ ES: dict[str, str] = {
     "See the list": "Ver la lista",
     "Sync now": "Sincronizar ahora",
     "Put the previous library back": "Reponer la biblioteca anterior",
-    "A new iPod appears below after you choose it. Tick what it carries, save, and choose it "
+    "A new iPod appears above after you choose it. Tick what it carries, save, and choose it "
     "again.": (
-        "Un iPod nuevo aparece debajo después de elegirlo. Marca lo que quieres que lleve, "
+        "Un iPod nuevo aparece arriba después de elegirlo. Marca lo que quieres que lleve, "
         "guarda y vuelve a elegirlo."
     ),
     "Loading the sync engine (the first time takes a while)…": (
@@ -375,8 +384,8 @@ ES: dict[str, str] = {
     "The iPod is up to date. “Sync now” only brings back what was played on it.": (
         "El iPod está al día. «Sincronizar ahora» solo recoge lo que se ha escuchado en él."
     ),
-    "Nothing is chosen for this iPod yet: tick what it carries below, save, and choose it again.": (
-        "Este iPod aún no tiene nada elegido: marca abajo lo que quieres que lleve, guarda y"
+    "Nothing is chosen for this iPod yet: tick what it carries above, save, and choose it again.": (
+        "Este iPod aún no tiene nada elegido: marca arriba lo que quieres que lleve, guarda y"
         " vuelve a elegirlo."
     ),
     "Done, but the server could not be told. It is sent when you choose this iPod again. Eject it"

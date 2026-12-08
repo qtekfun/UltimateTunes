@@ -239,6 +239,10 @@ class IpodRepository(Repository):
             (album_id,),
         )
 
+    def song(self, track_id: str) -> list[TrackRow]:
+        """One song picked by hand, empty when it is not in the library."""
+        return self.all(TrackRow, f"{_TRACK} WHERE t.id = ? AND{_READY}", (track_id,))
+
     def library_tracks(self) -> list[TrackRow]:
         """Every song, by artist and album (so a size cap keeps whole albums)."""
         return self.all(
@@ -273,8 +277,9 @@ class IpodRepository(Repository):
             "   WHERE st.user_id = d.user_id AND st.track_id = ?))"
             " OR (s.kind = 'library' AND EXISTS (SELECT 1 FROM tracks t"
             "   WHERE t.id = ? AND t.status = 'ready'))"
+            " OR (s.kind = 'track' AND s.source_id = ?)"
             ") LIMIT 1",
-            (user_id, track_id, track_id, track_id, track_id),
+            (user_id, track_id, track_id, track_id, track_id, track_id),
         ).scalar()
         return found is not None
 

@@ -18,6 +18,8 @@ from ultimatetunes.ipod.repository import DeviceRow, IpodRepository, SourceRow, 
 MAX_DEVICES = 20
 STARRED = "starred"
 LIBRARY = "library"
+# A copy is AAC at 256 kbit/s: 32 bytes for every millisecond, cover aside.
+COPY_BYTES_PER_MS = 32
 Obj = dict[str, object]
 
 
@@ -135,6 +137,8 @@ class IpodService:
             ok = source.source_id == STARRED
         elif source.kind == "library":
             ok = source.source_id == LIBRARY
+        elif source.kind == "track":
+            ok = bool(repo.song(source.source_id))
         elif source.kind == "playlist":
             ok = repo.playlist_visible(user_id, source.source_id)
         else:
@@ -147,6 +151,19 @@ class IpodService:
             repo = IpodRepository(conn)
             _own(repo, user_id, device_id)
             repo.delete_device(device_id)
+
+    def songs(self) -> list[TrackRow]:
+        """Every song that can be picked for an iPod."""
+        with self._db.read() as conn:
+            return IpodRepository(conn).library_tracks()
+
+    def chosen(self, user_id: str, device_id: str) -> tuple[int, int]:
+        """How many songs the saved choice of a device amounts to, and their copies' rough size."""
+        with self._db.read() as conn:
+            repo = IpodRepository(conn)
+            _own(repo, user_id, device_id)
+            tracks = self._resolve(repo, user_id, repo.sources(device_id))
+        return len(tracks), sum(t.duration_ms or 0 for t in tracks) * COPY_BYTES_PER_MS
 
     # --------------------------------------------------------------- manifest
 
@@ -190,6 +207,8 @@ class IpodService:
                 found = repo.starred_tracks(user_id)
             elif source.kind == "library":
                 found = repo.library_tracks()
+            elif source.kind == "track":
+                found = repo.song(source.source_id)
             elif source.kind == "playlist":
                 visible = repo.playlist_visible(user_id, source.source_id)
                 found = repo.playlist_tracks(source.source_id) if visible else []
