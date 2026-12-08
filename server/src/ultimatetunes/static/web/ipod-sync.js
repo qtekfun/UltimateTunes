@@ -491,18 +491,41 @@
     }
     const sent = await sendReports(current.device);
     if (sent) await refreshList();
-    // The worker's copy is the old library: another sync starts by choosing the iPod again.
     current.plan = null;
     show("summary", false);
     // Once songs are gone the old library would list files that no longer exist.
     show("restore", gone.length === 0);
-    count(sent ? "done" : "done-unsent", 0, 0);
+    const done = sent ? "done" : "done-unsent";
+    count(done, 0, 0);
+    await offerTheRest(done);
+  }
+
+  // Copies keep being made while a sync runs: read the iPod again, and leave "Sync now" in sight
+  // when there is something else to apply, so that nobody has to choose the iPod once more.
+  async function offerTheRest(done) {
+    let plan = null;
+    try {
+      await copyIntoWorker(current.root);
+      await compare();
+      ({ plan } = current);
+    } catch (_error) {
+      // The sync itself is done; choosing the iPod again will say what is wrong now.
+    }
+    const more = Boolean(plan && (plan.add || plan.remove));
+    if (!more) {
+      current.plan = null;
+      show("summary", false);
+    }
+    const next = more ? "more" : plan && plan.waiting ? "wait" : null;
+    say(next ? `${message(done)} ${message(next)}` : message(done));
   }
 
   // -------------------------------------------------------------- events
 
   async function restore() {
     await putBackup();
+    current.plan = null; // compared with the library that has just been taken back
+    show("summary", false);
     show("restore", false);
     count("restored", 0, 0);
   }
