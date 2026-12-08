@@ -583,6 +583,20 @@
     }
   });
   ACTIONS.compare = compare;
+
+  // The song and album pickers of an iPod: typing leaves in sight only what matches.
+  const plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  document.addEventListener("input", (event) => {
+    const box = event.target.closest("[data-filter]");
+    if (!box) return;
+    const wanted = plain(box.value.trim());
+    box.parentElement.querySelectorAll(".choice").forEach((choice) => {
+      choice.hidden = !plain(choice.textContent).includes(wanted);
+    });
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.closest("[data-filter]")) event.preventDefault();
+  });
   window.addEventListener("beforeunload", (event) => {
     if (busy) event.preventDefault();
   });

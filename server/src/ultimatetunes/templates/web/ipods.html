@@ -7,11 +7,6 @@
 <h1 class="large" tabindex="-1">{{ _("iPods") }}</h1>
 {% if notice %}<p class="notice" role="status">{{ _(notice) }}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-{% if browser_sync %}
-{% include "_ipod_sync.html" %}
-{% else %}
-<p class="muted hint">{{ _("An iPod appears here the first time you sync it with the helper program on your computer. Choose what it carries; the helper copies it the next time you sync.") }}</p>
-{% endif %}
 <div data-ipod-list>
 {% if devices %}
 <div class="cards">
@@ -23,6 +18,7 @@
       {% if d.lastSync %}{{ _("Last sync: %(status)s, %(added)s added, %(removed)s removed", status=_(d.lastSync.status), added=d.lastSync.added, removed=d.lastSync.removed) }} · {{ d.lastSync.at }}
       {% else %}{{ _("Never synced.") }}{% endif %}
     </p>
+    <p>{{ _("Chosen: %(songs)s songs, about %(size)s GB.", songs=chosen[d.id][0], size="%.1f"|format(chosen[d.id][1] / gib)) }} <span class="muted">{{ _("What you untick leaves the iPod on the next sync.") }}</span></p>
     <form method="post" hx-push-url="false" action="/web/ipods/{{ d.id|path_id }}/settings" class="stack">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label>{{ _("Name") }}<input name="name" required maxlength="80" value="{{ d.name }}"></label>
@@ -38,9 +34,22 @@
         <label class="choice"><input type="checkbox" name="album" value="{{ s.id }}" checked> {{ album_names.get(s.id) or _("Album") }}</label>
         {% endfor %}
       </fieldset>
+      {% if songs %}
+      <details class="albums-pick">
+        <summary class="button">{{ _("Songs") }} ({{ d.sources | selectattr("kind", "equalto", "track") | list | length }})</summary>
+        <input type="search" data-filter autocomplete="off" aria-label="{{ _("Find by title, artist or album") }}" placeholder="{{ _("Find by title, artist or album") }}">
+        <fieldset>
+          <legend class="visually-hidden">{{ _("Songs") }}</legend>
+          {% for t in songs %}
+          <label class="choice"><input type="checkbox" name="track" value="{{ t.id }}"{% if t.id in sel %} checked{% endif %}> <span>{{ t.title }} <span class="muted">· {{ t.artist_name }}{% if t.album_name %} · {{ t.album_name }}{% endif %}</span></span></label>
+          {% endfor %}
+        </fieldset>
+      </details>
+      {% endif %}
       {% if albums %}
       <details class="albums-pick">
         <summary class="button">{{ _("Albums") }} ({{ d.sources | selectattr("kind", "equalto", "album") | list | length }})</summary>
+        <input type="search" data-filter autocomplete="off" aria-label="{{ _("Find by title, artist or album") }}" placeholder="{{ _("Find by title, artist or album") }}">
         <fieldset>
           <legend class="visually-hidden">{{ _("Albums") }}</legend>
           {% for a in albums %}
@@ -62,4 +71,9 @@
 {{ empty(_("No iPods yet.")) }}
 {% endif %}
 </div>
+{% if browser_sync %}
+{% include "_ipod_sync.html" %}
+{% else %}
+<p class="muted hint">{{ _("An iPod appears here the first time you sync it with the helper program on your computer. Choose what it carries; the helper copies it the next time you sync.") }}</p>
+{% endif %}
 {% endblock %}

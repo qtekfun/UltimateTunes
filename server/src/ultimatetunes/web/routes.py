@@ -272,9 +272,9 @@ def current_listener(request: Request) -> Listener:
     return Listener(user, session, client_ip(request))
 
 
-# The iPod settings form has one field per chosen playlist or album; the page itself refuses more
-# than 200 with a message. The body limit (64 KiB) still bounds the request.
-IPOD_FORM_FIELDS = 1000
+# The iPod settings form has one field per chosen song, playlist or album; the page itself refuses
+# more than 2000 with a message. Its body limit (`security.body_cap`) still bounds the request.
+IPOD_FORM_FIELDS = 2100
 
 
 async def web_form(request: Request) -> FormData:

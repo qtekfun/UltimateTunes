@@ -140,6 +140,8 @@ p.error { background: var(--bg-2); border-left: 4px solid var(--danger); padding
 .tab { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.75rem; border-radius: 8px; }
 .tab:hover { text-decoration: none; background: var(--bg-3); }
 .tab[aria-current="page"] { color: var(--accent); background: var(--bg-3); font-weight: 600; }
+/* Where the side menu is hidden, Settings is the way to what only the menu lists. */
+.card.small-screens { display: none; }
 .side-extra { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 0.2rem; }
 .account { margin-top: auto; padding: 0.75rem; display: flex; flex-direction: column; align-items: flex-start; }
 #content {
@@ -284,6 +286,8 @@ legend { font-weight: 600; margin-bottom: 0.4rem; padding: 0; }
 .ipod-sync progress { width: 100%; }
 .ipod-sync pre { max-height: 16rem; overflow: auto; font-size: 0.85rem; }
 .albums-pick { width: 100%; }
+.albums-pick input[type="search"] { margin-top: 0.75rem; }
+.albums-pick .choice[hidden] { display: none; }
 .albums-pick summary { cursor: pointer; }
 .albums-pick fieldset { max-height: 22rem; overflow-y: auto; margin: 0.75rem 0 0; }
 .keys { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
@@ -459,6 +463,7 @@ a.pill { text-decoration: none; }
     background: var(--bar); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   }
   .sidebar > .brand, .account, .side-extra { display: none; }
+  .card.small-screens { display: block; }
   .tab { flex: 1; flex-direction: column; gap: 0.1rem; font-size: 0.7rem; padding: 0.4rem 0.25rem; justify-content: center; }
   .tab[aria-current="page"] { background: none; }
   #content { padding: 0.5rem 1rem calc(var(--player-h) + var(--tabs-h) + 1rem); }

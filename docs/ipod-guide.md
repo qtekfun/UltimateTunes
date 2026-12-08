@@ -104,6 +104,9 @@ helper.
 
 ## 4. Choose what goes on the iPod
 
+In the web, open **iPods** in the side menu: tick the whole library, favourites, playlists, albums
+or single songs, and save. What you untick leaves the iPod on the next sync.
+
 Plug the iPod in and let the desktop mount it. Then run the helper once, which also introduces the
 iPod to the server (nothing is written without `--apply`):
 

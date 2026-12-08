@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 UltimateTunes contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The "iPods" page of the web player: the caller's own iPods (registered by the helper), what
-each one carries (favourites, playlists, albums), its size limit and its last sync.
+each one carries (library, favourites, playlists, albums, songs), size limit and last sync.
 
 Everything goes through `IpodService`, the same code the `/ut/v1/ipod` API uses, so a device of
 another user is `not found` here too. The helper registers a device; this page never does.
@@ -38,13 +38,13 @@ STARRED = "starred"
 LIBRARY = "library"
 GIB = 1024**3
 MAX_GIB = 4096
-MAX_SOURCES = 200  # the same limit as the API (contracts/openapi/ut-v1.yaml)
+MAX_SOURCES = 2000  # the same limit as the API (contracts/openapi/ut-v1.yaml)
 ALBUM_PAGE = 500  # the most getAlbumList2 returns at once
 ALBUM_PAGES = 10
 DONE = {"saved": "Saved.", "deleted": "iPod removed."}
 ERRORS = {
     "size": "The size limit must be a whole number of GB (or empty).",
-    "sources": "Choose at most 200 playlists and albums.",
+    "sources": "Choose at most 2000 songs, playlists and albums.",
 }
 
 
@@ -101,9 +101,17 @@ async def _ipods_page(
         for s in cast(list[dict[str, object]], d["sources"])
         if s["kind"] == "album"
     }
+    service = _service(request)
+    chosen = {
+        str(d["id"]): await run_in_threadpool(service.chosen, me.user.id, str(d["id"]))
+        for d in devices
+    }
+    songs = await run_in_threadpool(service.songs) if devices else []
     albums = await _library_albums(request, me)
     listed = {str(a["id"]) for a in albums}
     context = {
+        "chosen": chosen,
+        "songs": songs,
         "albums": albums,
         "listed": listed,
         "devices": devices,
@@ -136,7 +144,8 @@ async def save(request: Request, post: PostedDep, device_id: ItemId) -> Response
         limit = _size(post.get("max_gb"))
     except InvalidParameter:
         return await _ipods_page(request, me, error=ERRORS["size"], status=400)
-    sources: list[SourceRow] = []
+    # What was picked by hand goes first: with a size limit, it is the last to be left out.
+    sources = [SourceRow("track", str(v)) for v in post.form.getlist("track")]
     if post.get("starred"):
         sources.append(SourceRow("starred", STARRED))
     sources += [SourceRow("playlist", str(v)) for v in post.form.getlist("playlist")]

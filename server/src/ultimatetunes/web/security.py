@@ -59,6 +59,9 @@ WORKER_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-
 # A sync report carries up to 5000 play counts.
 IPOD_SYNC_PREFIX = PREFIX + "/ipods/sync/"
 REPORT_MAX_BODY_BYTES = 1024 * 1024
+# What an iPod carries: up to 2000 ticked songs, playlists and albums, one field each.
+IPOD_PREFIX = PREFIX + "/ipods/"
+IPOD_CHOICE_MAX_BODY_BYTES = 256 * 1024
 SECURITY_HEADERS = {
     "Content-Security-Policy": CSP,
     "Cache-Control": "no-store",
@@ -132,6 +135,8 @@ def body_cap(path: str) -> int:
     """Forms are small; a playlist file upload may be as large as `POST /ut/v1/imports` takes."""
     if path.startswith(IPOD_SYNC_PREFIX) and path.endswith("/report"):
         return REPORT_MAX_BODY_BYTES
+    if path.startswith(IPOD_PREFIX) and path.endswith("/settings"):
+        return IPOD_CHOICE_MAX_BODY_BYTES
     return UPLOAD_MAX_BODY_BYTES if path == UPLOAD_PATH else MAX_BODY_BYTES
 
 

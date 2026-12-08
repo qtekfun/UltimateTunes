@@ -68,10 +68,10 @@ def test_the_page_lists_only_my_ipods_and_saves_what_they_carry(
         assert 'name="library" value="1" checked>' in after
         assert after.count(f'value="{album}"') == 1  # listed once, ticked
         assert f'name="album" value="{album}" checked>' in after
-        many = {**form, "album": [f"a{n}" for n in range(201)]}
+        many = {**form, "album": [f"a{n}" for n in range(2001)]}
         r = ana.post(f"/web/ipods/{mine}/settings", data=many)
         assert r.status_code == 400
-        assert "at most 200" in r.text
+        assert "at most 2000" in r.text
 
         # Another user's device is not found, for both actions.
         r = ana.post(f"/web/ipods/{theirs}/settings", data={**form})
@@ -107,8 +107,55 @@ def test_a_bad_size_or_source_is_refused_and_delete_removes(
         assert "No iPods yet." in ana.get("/web/ipods").text
 
 
-def test_settings_links_to_the_page(client: TestClient, ana: str) -> None:
-    assert "/web/ipods" in client.get("/web/settings").text
+def test_single_songs_are_picked_kept_ticked_and_counted(
+    app_factory: object, people: People, services: Services
+) -> None:
+    with make_client(app_factory) as ana:
+        csrf = login(ana, people.ana)
+        auth: AuthService = ana.app.state.web.auth  # type: ignore[attr-defined]
+        mine = register(ana, auth, people.ana.user.id, "Pod", "d")
+        with services.db.read() as conn:
+            rows = conn.execute("SELECT id FROM tracks WHERE status = 'ready'").fetchall()
+        first, second = str(rows[0]["id"]), str(rows[1]["id"])
+        page = ana.get("/web/ipods").text
+        assert f'name="track" value="{first}">' in page
+        assert "Chosen: 0 songs, about 0.0 GB." in page
+
+        form = {"csrf": csrf, "name": "Pod", "track": [first, second]}
+        assert ana.post(f"/web/ipods/{mine}/settings", data=form).status_code == 303
+        page = ana.get("/web/ipods").text
+        assert f'name="track" value="{first}" checked>' in page
+        assert "Chosen: 2 songs" in page
+        manifest = ana.get(f"/web/ipods/sync/devices/{mine}/manifest").json()
+        assert [t["id"] for t in manifest["tracks"]] == [first, second]
+
+        unticked = {**form, "track": [second]}
+        assert ana.post(f"/web/ipods/{mine}/settings", data=unticked).status_code == 303
+        manifest = ana.get(f"/web/ipods/sync/devices/{mine}/manifest").json()
+        assert [t["id"] for t in manifest["tracks"]] == [second]
+
+        r = ana.post(f"/web/ipods/{mine}/settings", data={**form, "track": "no-such-song"})
+        assert r.status_code == 400
+
+
+def test_as_many_songs_as_allowed_fit_in_the_form(
+    app_factory: object, people: People, services: Services
+) -> None:
+    with make_client(app_factory) as ana:
+        csrf = login(ana, people.ana)
+        auth: AuthService = ana.app.state.web.auth  # type: ignore[attr-defined]
+        mine = register(ana, auth, people.ana.user.id, "Pod", "e")
+        with services.db.read() as conn:
+            row = conn.execute("SELECT id FROM tracks WHERE status = 'ready'").fetchone()
+        assert row is not None
+        form = {"csrf": csrf, "name": "Pod", "track": [str(row["id"])] * 2000}
+        assert ana.post(f"/web/ipods/{mine}/settings", data=form).status_code == 303
+
+
+def test_the_menu_leads_to_the_page(client: TestClient, ana: str) -> None:
+    assert 'href="/web/ipods" data-nav' in client.get("/web/library").text
+    # Settings keeps a way in only for small screens, where the side menu is hidden.
+    assert 'class="card small-screens"' in client.get("/web/settings").text
 
 
 def test_the_page_is_in_spanish_when_asked(client: TestClient, ana: str) -> None:
