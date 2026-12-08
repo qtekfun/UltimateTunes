@@ -91,9 +91,14 @@ iPod plugged in until it says it is done, then eject it from the desktop. **Leav
 chosen here** is the page's `--replace-all` (see below), and it asks before removing more songs
 than it keeps.
 
-A copy of the library files is kept in the browser while it writes. If a sync is cut short (cable
-pulled, tab closed), choose the same iPod again in the same browser and the page offers to put the
-previous library back. Firefox and Safari cannot write to a drive: use the helper.
+A short network failure does not stop it: a download is tried again for a while. If a sync stops
+while it is still copying songs, those already on the iPod stay, and **Sync now** (or choosing the
+iPod again) carries on from there.
+
+A copy of the library files is kept in the browser while it writes them. If a sync is cut short
+at that point (cable pulled, tab closed), choose the same iPod again in the same browser and the
+page offers to put the previous library back. Firefox and Safari cannot write to a drive: use the
+helper.
 
 ## 4. Choose what goes on the iPod
 
@@ -110,7 +115,8 @@ the favourites, playlists and albums you want, set a size limit if you like, and
 whole library, check that the server's `UT_IPOD_DERIVED_BUDGET_BYTES` has room for a copy of every
 song (about 8 MB each). The server starts making the copies
 (a few seconds per track). A track whose copy is not ready yet is simply left for the next sync;
-the dry run counts it as "waiting for a copy".
+the dry run counts it as "waiting for a copy". A song already on the iPod whose copy the server is making
+again stays there meanwhile.
 
 ## 5. Sync
 

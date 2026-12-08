@@ -386,6 +386,9 @@ ES: dict[str, str] = {
     ),
     "The sync engine could not start.": "El motor de sincronización no ha podido arrancar.",
     "The server did not answer as expected": "El servidor no ha respondido como debía",
+    "Songs already copied stay on the iPod: press “Sync now” to carry on.": (
+        "Las canciones ya copiadas se quedan en el iPod: pulsa «Sincronizar ahora» para seguir."
+    ),
     "A downloaded song did not match.": "Una canción descargada no coincide.",
     "A file was not written correctly.": "Un fichero no se ha escrito bien.",
     "There is no copy of this iPod's library in this browser.": (

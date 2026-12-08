@@ -3,6 +3,7 @@
 """Which tracks are ours, the diff against the manifest, and the file names."""
 
 from collections.abc import Iterator
+from dataclasses import replace
 
 import pytest
 
@@ -14,8 +15,8 @@ SHA_A = "a" * 64
 SHA_B = "b" * 64
 
 
-def wanted(track_id: str, sha: str | None) -> ManifestTrack:
-    return ManifestTrack(track_id, "T", "A", "L", "A", "", 1, 1, 2020, 1000, 10, sha, 256)
+def wanted(track_id: str, sha: str | None, title: str = "T") -> ManifestTrack:
+    return ManifestTrack(track_id, title, "A", "L", "A", "", 1, 1, 2020, 1000, 10, sha, 256)
 
 
 def on_device(dbid: int, location: str, track_id: int = 2) -> Track:
@@ -98,7 +99,7 @@ def test_a_full_folder_is_an_error() -> None:
 def test_diff_adds_removes_keeps_and_skips() -> None:
     keep = wanted("keep", SHA_A)
     new = wanted("new", SHA_A)
-    pending = wanted("pending", None)
+    pending = wanted("pending", None, "Another song")
     kept_id = identity.owned_dbid("keep", SHA_A)
     gone_id = identity.owned_dbid("gone", SHA_A)
     device = [
@@ -119,3 +120,22 @@ def test_a_changed_copy_is_removed_and_added_again() -> None:
     result = diff.compute([wanted("x", SHA_B)], device)
     assert len(result.add) == 1
     assert len(result.remove) == 1
+
+
+@pytest.mark.parametrize("replace_all", [False, True])
+def test_a_wanted_track_without_a_copy_right_now_stays(replace_all: bool) -> None:
+    ids = [identity.owned_dbid(name, SHA_A) for name in ("x", "y")]
+    device = [
+        on_device(dbid, identity.location_for(dbid, set()), number)
+        for number, dbid in enumerate(ids)
+    ]
+    result = diff.compute([wanted("x", None)], device, replace_all=replace_all)
+    assert [t.track_id for t in result.remove] == [1]  # one wanted track holds one, not both
+    assert result.keep == 1
+    assert result.skipped == 1
+
+
+def test_a_track_without_a_title_is_matched_by_the_name_it_was_given() -> None:
+    dbid = identity.owned_dbid("x", SHA_A)
+    device = [replace(on_device(dbid, identity.location_for(dbid, set())), title="Unknown")]
+    assert diff.compute([wanted("x", None, "")], device).remove == ()
