@@ -9,6 +9,15 @@ All notable changes to UltimateTunes (server and app share one version). Written
 
 ## [Unreleased]
 
+## [1.0.0-rc.31] - 2026-12-08
+
+Release candidate of 1.0: iPod copies no longer stall, and an empty iPod can be synced.
+
+### Fixed
+- iPod sync: the copies were not made while YouTube was blocking the downloads, although they do not use YouTube.
+- Web and helper: an iPod with no songs on it can be synced.
+- Web: the iPod page no longer shows "Sync now" when there is nothing to apply, which ended in a script error.
+
 ## [1.0.0-rc.30] - 2026-12-08
 
 Release candidate of 1.0: no more audio glitches on the iPod.
