@@ -9,6 +9,14 @@ All notable changes to UltimateTunes (server and app share one version). Written
 
 ## [Unreleased]
 
+## [1.0.0-rc.32] - 2026-12-08
+
+Release candidate of 1.0: the web asks for the next songs ahead, and the iPod copies can have a worker of their own. The app itself is unchanged.
+
+### Added
+- Web: the next three songs of the queue are downloaded ahead of time, as the app does.
+- Server: an optional second worker that only makes the iPod copies, so they do not wait for the downloads (Compose profile `ipod`).
+
 ## [1.0.0-rc.31] - 2026-12-08
 
 Release candidate of 1.0: iPod copies no longer stall, and an empty iPod can be synced.

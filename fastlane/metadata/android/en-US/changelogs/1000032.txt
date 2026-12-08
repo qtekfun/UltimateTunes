@@ -1,0 +1,1 @@
+The web player now downloads the next songs of the queue ahead of time. The app itself is unchanged.
