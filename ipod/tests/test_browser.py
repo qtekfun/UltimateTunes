@@ -104,6 +104,24 @@ def test_the_build_lists_what_the_page_must_do(tmp_path: Path) -> None:
     assert browser.device(real) == browser.device(pod)
 
 
+def test_songs_left_by_a_stopped_sync_get_the_same_names_again(tmp_path: Path) -> None:
+    pod = full_volume(tmp_path)
+    untouched = tmp_path / "untouched"
+    shutil.copytree(pod, untouched)
+    first = browser.build(shadow(tmp_path), manifest("a", "b"), covers)
+    # The page stopped after copying the first song: the library is the old one.
+    shutil.rmtree(pod)
+    shutil.copytree(untouched, pod)
+    left = pod / first["music"][0]["path"]
+    left.parent.mkdir(parents=True, exist_ok=True)
+    left.touch()
+
+    again = browser.build(shadow(tmp_path), manifest("a", "b"), covers)
+
+    assert again["music"] == first["music"]
+    assert first["music"][0]["path"] not in again["delete"]
+
+
 def test_consumed_play_counts_are_moved_on_the_ipod_too(tmp_path: Path) -> None:
     pod = full_volume(tmp_path)
     browser.build(shadow(tmp_path), manifest("a"), covers)
