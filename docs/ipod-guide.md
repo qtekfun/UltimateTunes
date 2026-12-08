@@ -91,9 +91,14 @@ iPod plugged in until it says it is done, then eject it from the desktop. **Leav
 chosen here** is the page's `--replace-all` (see below), and it asks before removing more songs
 than it keeps.
 
-A copy of the library files is kept in the browser while it writes. If a sync is cut short (cable
-pulled, tab closed), choose the same iPod again in the same browser and the page offers to put the
-previous library back. Firefox and Safari cannot write to a drive: use the helper.
+A short network failure does not stop it: a download is tried again for a while. If a sync stops
+while it is still copying songs, those already on the iPod stay, and **Sync now** (or choosing the
+iPod again) carries on from there.
+
+A copy of the library files is kept in the browser while it writes them. If a sync is cut short
+at that point (cable pulled, tab closed), choose the same iPod again in the same browser and the
+page offers to put the previous library back. Firefox and Safari cannot write to a drive: use the
+helper.
 
 ## 4. Choose what goes on the iPod
 

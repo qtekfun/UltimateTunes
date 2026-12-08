@@ -353,8 +353,10 @@
       kept.push({ path, existed: data !== null });
     }
     await writeFile(folder, "index.json", JSON.stringify({ files: kept, music }));
-    await writeFile(folder, UNFINISHED, "");
   }
+
+  // From here until `finished`, the iPod's library is half old and half new.
+  const started = async () => writeFile(await backupFolder(), UNFINISHED, "");
 
   const finished = async () => removeFile(await backupFolder(), UNFINISHED);
   const unfinished = async () => (await readFile(await backupFolder(), UNFINISHED)) !== null;
@@ -397,7 +399,31 @@
     }
   }
 
+  // Songs of a sync that stopped while copying stay on the iPod, and the next one does not
+  // download them again. Those it no longer wants are deleted, but only while the iPod's library
+  // is the one they were copied next to: then nothing can be pointing at them.
+  const PARTIAL = "partial.json";
+
+  async function keepLeftovers(music) {
+    const folder = await backupFolder();
+    const library = await sha256(await readFile(current.root, "iPod_Control/iTunes/iTunesCDB"));
+    const old = await readFile(folder, PARTIAL);
+    const before = old === null ? null : JSON.parse(new TextDecoder().decode(old));
+    if (before && before.library === library) {
+      const wanted = new Set(music);
+      for (const path of before.music.filter((p) => !wanted.has(p))) {
+        await removeFile(current.root, path);
+      }
+    }
+    await writeFile(folder, PARTIAL, JSON.stringify({ library, music }));
+  }
+
+  const forgetLeftovers = async () => removeFile(await backupFolder(), PARTIAL);
+
   async function copyTrack(track) {
+    const there = await readFile(current.root, track.path);
+    if (there !== null && there.byteLength === track.size
+      && (await sha256(there)) === track.sha256) return; // copied by an earlier attempt
     const url = `/web/ipods/sync/tracks/${encodeURIComponent(track.trackId)}`;
     const data = await retried(async () => (await server(url)).arrayBuffer());
     if (data.byteLength !== track.size || (await sha256(data)) !== track.sha256) {
@@ -436,18 +462,12 @@
     await keepBackup([...library, ...dropped], todo.music.map((track) => track.path));
 
     // New music first. If this fails the iPod's library is still the old one.
-    const copied = [];
-    try {
-      for (const [number, track] of todo.music.entries()) {
-        count("copying", number + 1, todo.music.length);
-        copied.push(track.path);
-        await copyTrack(track);
-      }
-    } catch (error) {
-      for (const path of copied) await removeFile(current.root, path);
-      await finished();
-      throw error;
+    await keepLeftovers(todo.music.map((track) => track.path));
+    for (const [number, track] of todo.music.entries()) {
+      count("copying", number + 1, todo.music.length);
+      await copyTrack(track);
     }
+    await started();
     try {
       await writeLibrary(library);
       for (const path of dropped) await removeFile(current.root, path);
@@ -456,6 +476,7 @@
       throw error;
     }
     await finished();
+    await forgetLeftovers();
     // Only now: nothing on the iPod points at these any more.
     const gone = todo.delete.filter((p) => p.startsWith("iPod_Control/Music/"));
     for (const [number, path] of gone.entries()) {
@@ -485,6 +506,20 @@
     count("restored", 0, 0);
   }
 
+  // A sync that failed has already changed the worker's copy of the iPod: read the iPod again,
+  // so that "Sync now" carries on from what is really there.
+  async function reread() {
+    try {
+      await copyIntoWorker(current.root);
+      if (await unfinished()) throw new Error(message("interrupted"));
+      await compare();
+    } catch (_error) {
+      current.plan = null;
+      show("summary", false);
+      if (await unfinished()) show("restore", true);
+    }
+  }
+
   const ACTIONS = { choose, apply, restore };
 
   async function run(name) {
@@ -497,7 +532,9 @@
       await ACTIONS[name]();
     } catch (error) {
       const why = error.name === "QuotaExceededError" ? message("full") : error.message;
-      say(`${message("failed")} ${why}`);
+      if (name === "apply" && current) await reread();
+      const again = name === "apply" && current && current.plan ? ` ${message("again")}` : "";
+      say(`${message("failed")} ${why}${again}`);
     } finally {
       busy = false;
       const bar = part("progress");
