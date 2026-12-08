@@ -13,11 +13,12 @@ from fastapi.testclient import TestClient
 from tests.ipod.conftest import WORKER, track
 from ultimatetunes.core.clock import FakeClock
 from ultimatetunes.core.services import Services
+from ultimatetunes.core.storage import LocalStore
 from ultimatetunes.errors import Conflict, LeaseLost, NotFound
 from ultimatetunes.ipod import derived_jobs
 from ultimatetunes.ipod.derived import DbDerivedCopies
 from ultimatetunes.ipod.derived_core import state
-from ultimatetunes.ipod.derived_core.layout import derived_rel_path
+from ultimatetunes.ipod.derived_core.layout import derived_rel_path, previous_rel_path
 from ultimatetunes.ipod.derived_core.repository import DerivedRepository
 from ultimatetunes.ipod.derived_core.state import MAX_ATTEMPTS
 from ultimatetunes.ipod.derived_jobs import DerivedJobs
@@ -159,6 +160,39 @@ def test_complete_needs_the_file_and_marks_the_copy_ready(
     status = DbDerivedCopies(services.db, clock).status(track(1))
     assert (status.state, status.size_bytes, status.sha256) == ("ready", 9, "d" * 64)
     assert jobs.claim_next(ME, LEASE) is None  # nothing left to make
+
+
+def complete_over_an_old_file(
+    jobs: DerivedJobs, services: Services, clock: FakeClock, derived: Path
+) -> Path:
+    request(services, clock)
+    assert jobs.claim_next(ME, LEASE) is not None
+    make_file(derived)
+    old = derived / previous_rel_path(track(1), SHA)
+    old.write_bytes(b"old copy")
+    jobs.complete(track(1), SHA, ME, size_bytes=len(b"m4a bytes"), sha256="c" * 64)
+    return old
+
+
+def test_completing_a_copy_removes_the_file_of_the_older_recipe(
+    jobs: DerivedJobs, services: Services, clock: FakeClock, derived_dir: Path
+) -> None:
+    assert not complete_over_an_old_file(jobs, services, clock, derived_dir).exists()
+    assert (derived_dir / derived_rel_path(track(1), SHA)).exists()
+
+
+def test_an_old_file_that_cannot_be_removed_does_not_fail_the_copy(
+    jobs: DerivedJobs,
+    services: Services,
+    clock: FakeClock,
+    derived_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse(self: LocalStore, rel: str) -> None:
+        raise OSError("read-only")
+
+    monkeypatch.setattr(LocalStore, "delete", refuse)
+    assert complete_over_an_old_file(jobs, services, clock, derived_dir).exists()
 
 
 def test_a_failure_backs_off_and_then_retries(

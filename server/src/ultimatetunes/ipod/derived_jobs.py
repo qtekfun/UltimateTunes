@@ -25,7 +25,7 @@ from ultimatetunes.errors import Conflict, LeaseLost, NotFound
 from ultimatetunes.ipod.derived import UNKNOWN_SOURCE
 from ultimatetunes.ipod.derived_core import state
 from ultimatetunes.ipod.derived_core.eviction import plan_eviction
-from ultimatetunes.ipod.derived_core.layout import derived_rel_path
+from ultimatetunes.ipod.derived_core.layout import derived_rel_path, previous_rel_path
 from ultimatetunes.ipod.derived_core.repository import DerivedRepository
 from ultimatetunes.ipod.derived_core.state import CopyState
 
@@ -186,6 +186,10 @@ class DerivedJobs:
                 track_id, sha, worker_id, size_bytes=size_bytes, sha256=sha256
             ),
         )
+        try:  # the file of an older recipe has no row any more: nothing else would remove it
+            self._derived.delete(previous_rel_path(track_id, sha))
+        except OSError:
+            log.warning("derived copy: an old file could not be removed")
 
     def fail(
         self, track_id: str, sha: str, worker_id: str, reason: str, *, permanent: bool
