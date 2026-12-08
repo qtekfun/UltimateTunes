@@ -166,8 +166,10 @@ class Worker:
         """One claim and, if there is a job, its processing. Returns how long to wait before
         the next claim (0 right after a job)."""
         now = self.clock.monotonic()
-        if self.paused_until > now:
-            return min(self.paused_until - now, self.settings.poll_interval_s)
+        if self.paused_until > now:  # YouTube blocks us; the iPod copies do not need it
+            return await self._idle(
+                NoJob(min(self.paused_until - now, self.settings.poll_interval_s))
+            )
         try:
             claimed = await self._claim(stop)
         except (ApiUnavailableError, TunesError) as exc:

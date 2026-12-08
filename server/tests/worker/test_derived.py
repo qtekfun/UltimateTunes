@@ -351,6 +351,12 @@ async def test_the_loop_makes_a_copy_when_no_download_waits(
     made.api = Api(None)
     assert await loop_worker._idle(NoJob(None)) == 0.5
     assert await loop_worker._idle(NoJob(7.0)) == 7.0
+    # A pause because YouTube blocks the downloads does not stop the copies.
+    loop_worker.paused_until = clock.monotonic() + 1800
+    made.api = Api(claim())
+    assert await loop_worker.run_once() == 0.0
+    made.api = Api(None)
+    assert await loop_worker.run_once() == 0.5
     loop_worker.derived = None
     assert await loop_worker._idle(NoJob(None)) == 0.5
 
