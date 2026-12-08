@@ -1,1 +1,1 @@
-Clearer iPod sync page on the web. The app itself is unchanged.
+A sturdier iPod sync on the web. The app itself is unchanged.
