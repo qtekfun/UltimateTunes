@@ -3764,7 +3764,8 @@ components:
           - album
           - starred
           - library
-          description: '`starred` means the caller''s favourite tracks and takes the fixed id `starred`. `library` means every song in the library, by artist and album, and takes the fixed id `library`.'
+          - track
+          description: '`track` is one song of the library, by its id. `starred` means the caller''s favourite tracks and takes the fixed id `starred`. `library` means every song in the library, by artist and album, and takes the fixed id `library`.'
         id:
           type: string
           maxLength: 80
@@ -3782,7 +3783,7 @@ components:
           maxLength: 80
         sources:
           type: array
-          maxItems: 200
+          maxItems: 2000
           items:
             $ref: '#/components/schemas/IpodSource'
         maxBytes:
