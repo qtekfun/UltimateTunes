@@ -351,6 +351,9 @@ ES: dict[str, str] = {
         "Reponiendo la biblioteca anterior, no desconectes el iPod"
     ),
     "Done. Eject the iPod before unplugging it.": "Listo. Expulsa el iPod antes de desconectarlo.",
+    "There is more to copy: press “Sync now” before ejecting.": (
+        "Queda más por copiar: pulsa «Sincronizar ahora» antes de expulsarlo."
+    ),
     "The previous library is back. Eject the iPod before unplugging it.": (
         "La biblioteca anterior está repuesta. Expulsa el iPod antes de desconectarlo."
     ),
