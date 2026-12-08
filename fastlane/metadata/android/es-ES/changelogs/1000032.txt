@@ -1,0 +1,1 @@
+El reproductor web descarga por adelantado las siguientes canciones de la cola. La app no cambia.
