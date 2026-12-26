@@ -5,6 +5,8 @@
 -->
 <resources>
     <string name="app_name">UltimateTunes</string>
+    <!-- The name under the icon on the home screen. Everywhere else the app keeps its full name, app_name. -->
+    <string name="launcher_name" translatable="false">Music</string>
     <string name="app_tagline">Your music, from your own server</string>
 
     <!-- Tabs -->

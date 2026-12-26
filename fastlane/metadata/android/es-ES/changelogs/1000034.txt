@@ -1,0 +1,1 @@
+El icono de la pantalla de inicio ahora dice Music. La app conserva su nombre completo, UltimateTunes, en los ajustes del sistema y dentro de la app.
