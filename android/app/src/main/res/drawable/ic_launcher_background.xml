@@ -3,37 +3,13 @@
   SPDX-FileCopyrightText: 2026 UltimateTunes contributors
   SPDX-License-Identifier: GPL-3.0-or-later
 -->
-<!-- The app logo's tile (Connect screen, `placeholderBrush("UltimateTunes")`): a diagonal
-     gradient from the accent pink to coral, top-left to bottom-right, spanning the 72dp a launcher
-     mask shows so the visible colours match the in-app logo; plus a soft light from the top left
-     that gives the flat tile a little depth. -->
+<!-- The plain background of the launcher icon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:pathData="M0,0h108v108h-108z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endColor="#FFFF8A5C"
-                android:endX="90"
-                android:endY="90"
-                android:startColor="#FFE0284F"
-                android:startX="18"
-                android:startY="18"
-                android:type="linear" />
-        </aapt:attr>
-    </path>
-    <path android:pathData="M0,0h108v108h-108z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:centerX="30"
-                android:centerY="24"
-                android:endColor="#00FFFFFF"
-                android:gradientRadius="62"
-                android:startColor="#24FFFFFF"
-                android:type="radial" />
-        </aapt:attr>
-    </path>
+    <path
+        android:fillColor="#FF5A28A8"
+        android:pathData="M0,0H108V108H0Z" />
 </vector>
