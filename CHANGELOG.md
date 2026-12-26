@@ -9,6 +9,11 @@ All notable changes to UltimateTunes (server and app share one version). Written
 
 ## [Unreleased]
 
+## [1.0.0-rc.34] - 2026-12-26
+
+### Changed
+- The icon on the home screen now says Music. The app keeps its full name, UltimateTunes, in the system settings and inside the app.
+
 ## [1.0.0-rc.33] - 2026-12-08
 
 Release candidate of 1.0: choose single songs for the iPod. The app itself is unchanged.

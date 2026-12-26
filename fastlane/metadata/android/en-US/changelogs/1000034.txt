@@ -1,0 +1,1 @@
+The icon on the home screen now says Music. The app keeps its full name, UltimateTunes, in the system settings and inside the app.
