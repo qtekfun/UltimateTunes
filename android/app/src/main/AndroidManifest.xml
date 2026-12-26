@@ -3,7 +3,8 @@
   SPDX-FileCopyrightText: 2026 UltimateTunes contributors
   SPDX-License-Identifier: GPL-3.0-or-later
 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!--
       The network, only to reach the user's own UltimateTunes server (CLAUDE.md), over HTTPS in
@@ -46,6 +47,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- "Play …" said to the assistant; it plays only from the library (PlayFromSearch). -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
         <activity
             android:name=".ui.ConnectLinkActivity"
@@ -67,6 +73,32 @@
                 <data android:scheme="ultimatetunes" android:host="connect" />
             </intent-filter>
         </activity>
+
+        <!-- Android Auto: this app plays media (car/CarLibrary, the session in :core:player). -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <!--
+          The playback service of :core:player, browsed by the car. Exported without a permission
+          for the reasons given in its own manifest there (SessionCallback says who may do what).
+        -->
+        <service
+            android:name="com.qtekfun.ultimatetunes.core.player.session.PlaybackService"
+            android:exported="true"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <!--
+          The covers for the car screen. Exported because the Android Auto app reads them; the
+          provider checks who asks and only opens covers, read only.
+        -->
+        <provider
+            android:name=".car.CoverProvider"
+            android:authorities="${applicationId}.covers"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
     </application>
 
 </manifest>

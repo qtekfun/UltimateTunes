@@ -21,8 +21,11 @@ class OfflineCovers(private val folder: File) {
     private var kept: Set<String> = folder.list().orEmpty().toSet()
 
     /** The kept cover shown for the cover [url], or null. */
-    fun file(url: String): File? {
-        val name = coverIdOf(url)?.let(::nameOf) ?: return null
+    fun file(url: String): File? = coverIdOf(url)?.let(::fileOf)
+
+    /** The kept cover [id], or null. */
+    fun fileOf(id: String): File? {
+        val name = nameOf(id)
         return if (name in kept) File(folder, name) else null
     }
 
@@ -50,12 +53,13 @@ class OfflineCovers(private val folder: File) {
         false
     }
 
-    private fun nameOf(id: String): String = MessageDigest.getInstance("SHA-256")
-        .digest(id.encodeToByteArray())
-        .joinToString("") { "%02x".format(it) }
-
     companion object {
         private const val PART = ".part"
+
+        /** The file name of cover [id]: any id is a safe one. */
+        fun nameOf(id: String): String = MessageDigest.getInstance("SHA-256")
+            .digest(id.encodeToByteArray())
+            .joinToString("") { "%02x".format(it) }
 
         /** The cover id of a `getCoverArt` URL; null for any other. */
         fun coverIdOf(url: String): String? = url.toHttpUrlOrNull()

@@ -11,6 +11,7 @@ UltimateTunes has no central servers, no analytics, no ads and no telemetry. **Y
 - Talks **only to the server you configure**, over HTTPS. It never contacts YouTube, Google or any other service directly.
 - Keeps your API key encrypted with the Android Keystore, excluded from Android backups and never written to logs.
 - Caches the songs you play, and keeps the ones you download, in its own storage on the phone. Clearing the cache or uninstalling removes them.
+- With **Android Auto**, the titles, artists and covers you browse and play are shown by Google's Android Auto app on the phone, and what you say to it is recognised by Google. UltimateTunes only receives the text. It gives the library to no other app.
 
 ## The server
 - Stores users (password hashes only, Argon2id), API keys (hashes only), playlists, favourites, play history and the music library.

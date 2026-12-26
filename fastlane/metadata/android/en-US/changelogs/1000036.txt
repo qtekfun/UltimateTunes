@@ -1,0 +1,2 @@
+Android Auto: your library, playlists and downloads on the car screen, with covers, search and voice. Turn on "Unknown sources" in the developer settings of Android Auto to see the app there.
+The name under the icon follows the language of the phone.

@@ -38,6 +38,8 @@ class PlayerAssemblyTest {
         caches = caches,
         sources = MediaDataSources(OkHttpClient(), caches),
         phone = mockk(),
+        policy = mockk(),
+        tree = mockk(),
         settings = settings
     )
 
@@ -64,11 +66,11 @@ class PlayerAssemblyTest {
     }
 
     @Test
-    fun `items added by a controller get their stream URL`() {
+    fun `items added by a controller get their stream URL`() = runTest {
         mockkStatic(Uri::class)
         every { Uri.parse(any()) } returns mockk(relaxed = true)
         every { api.streamUrl(any()) } returns "https://music.example/rest/stream".toHttpUrl()
-        val callback = assembly.sessionCallback()
+        val callback = assembly.sessionCallback(this)
 
         val items = callback.onAddMediaItems(
             mockk(),

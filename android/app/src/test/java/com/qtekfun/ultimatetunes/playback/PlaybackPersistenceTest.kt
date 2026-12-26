@@ -24,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -134,7 +135,10 @@ class ConnectionPersistenceTest {
                 CoroutineScope(backgroundScope.coroutineContext + dispatcher),
                 dispatcher
             )
+        val restored = backgroundScope.launch(dispatcher) { persistence.awaitRestored() }
+        assertFalse(restored.isCompleted)
         persistence.start()
+        assertTrue(restored.isCompleted)
         assertEquals(CONFIG, source.config.value)
 
         // A key being checked is never saved; a refused one leaves the old one in place.

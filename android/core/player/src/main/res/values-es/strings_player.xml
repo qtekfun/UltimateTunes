@@ -6,4 +6,6 @@
 <resources>
     <string name="player_downloads_channel">Descargas</string>
     <string name="player_downloads_channel_description">Progreso de la música guardada en este teléfono</string>
+    <!-- On the car screen, when no server is set. -->
+    <string name="player_car_not_connected">Abre UltimateTunes en el móvil y conéctate a tu servidor.</string>
 </resources>

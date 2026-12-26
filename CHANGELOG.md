@@ -9,6 +9,14 @@ All notable changes to UltimateTunes (server and app share one version). Written
 
 ## [Unreleased]
 
+## [1.0.0-rc.36] - 2026-12-26
+
+### Added
+- Android Auto: browse Home, Playlists, Library and Downloads on the car screen, with covers, search and voice. With no connection it lists what is on the phone. Android Auto shows apps from outside Google Play only after turning on *Unknown sources* in its developer settings. Not tried in a car yet.
+
+### Changed
+- The name under the icon follows the language of the phone: Music in English, Música in Spanish.
+
 ## [1.0.0-rc.35] - 2026-12-26
 
 ### Changed
