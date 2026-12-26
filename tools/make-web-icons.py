@@ -4,7 +4,7 @@
 """Render the web player's PNG icons from static/web/icon.svg (needs ImageMagick with librsvg).
 
 iOS ignores SVG for the home screen and fills transparency with black, so the touch icon is the
-tile edge to edge (iOS rounds it itself). The maskable icon is the same with the note inside the
+tile edge to edge (iOS rounds it itself). The maskable icon is the same with the drawing inside the
 80 % safe zone. Run from the repo root; commit the PNGs.
 """
 
@@ -19,7 +19,7 @@ SOURCE = STATIC / "icon.svg"
 SQUARE = '<rect x="18" y="18" width="72" height="72"'
 SAFE = "translate(54 54) scale(0.8) translate(-54 -54) "  # about the middle of the 18..90 tile
 
-# name -> (size, full-bleed square, note scaled into the safe zone)
+# name -> (size, full-bleed square, drawing scaled into the safe zone)
 ICONS = {
     "apple-touch-icon.png": (180, True, False),
     "icon-192.png": (192, False, False),
@@ -32,7 +32,7 @@ def variant(svg: str, square: bool, safe: bool) -> str:
     if square:
         svg = re.sub(r'<use href="#shape"', SQUARE, svg)
     if safe:
-        svg = svg.replace('<path transform="', f'<path transform="{SAFE}', 1)
+        svg = svg.replace('<g transform="', f'<g transform="{SAFE}', 1)
     return svg
 
 

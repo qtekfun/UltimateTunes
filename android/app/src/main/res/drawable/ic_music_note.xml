@@ -3,8 +3,8 @@
   SPDX-FileCopyrightText: 2026 UltimateTunes contributors
   SPDX-License-Identifier: GPL-3.0-or-later
 -->
-<!-- The app's note (the logo, the launcher icon and the artwork placeholder): an eighth note with
-     a tilted oval head and a curved flag. ic_launcher_foreground uses the same path. -->
+<!-- The app's note (the logo inside the app and the artwork placeholder): an eighth note with a
+     tilted oval head and a curved flag. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
