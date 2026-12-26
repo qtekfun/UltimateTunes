@@ -9,6 +9,11 @@ All notable changes to UltimateTunes (server and app share one version). Written
 
 ## [Unreleased]
 
+## [1.0.0-rc.35] - 2026-12-26
+
+### Changed
+- New app icon, in the style of the other apps of the suite.
+
 ## [1.0.0-rc.34] - 2026-12-26
 
 ### Changed
