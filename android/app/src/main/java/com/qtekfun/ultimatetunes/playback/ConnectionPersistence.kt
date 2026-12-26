@@ -13,6 +13,7 @@ import java.io.IOException
 import java.security.GeneralSecurityException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +36,11 @@ class ConnectionPersistence(
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher
 ) {
+    private val restoring = CompletableDeferred<Unit>()
+
+    /** Waits until the saved configuration, if any, is set. */
+    suspend fun awaitRestored() = restoring.await()
+
     /**
      * Restores the saved configuration (unless one is set already) off the main thread, then saves
      * confirmed changes from then on. Restoring first keeps the initial "no configuration" from
@@ -44,6 +50,7 @@ class ConnectionPersistence(
         scope.launch {
             val saved = withContext(io) { vault.load() }
             if (saved != null && source.config.value == null) source.set(saved)
+            restoring.complete(Unit)
             combine(source.config, gate.needsConnect) { config, needsConnect ->
                 Saved(config).takeIf { config == null || !needsConnect }
             }
@@ -84,13 +91,18 @@ class PlaybackStartup @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    fun onAppCreate() {
+    private val persistence by lazy {
         val vault = ServerConfigVault(
             File(context.noBackupFilesDir, "server_config.bin"),
             KeystoreSecretBox(KEY_ALIAS)
         )
-        ConnectionPersistence(source, gate, vault, scope, Dispatchers.IO).start()
+        ConnectionPersistence(source, gate, vault, scope, Dispatchers.IO)
     }
+
+    fun onAppCreate() = persistence.start()
+
+    /** Waits until the saved server and key, if any, are set. */
+    suspend fun awaitRestored() = persistence.awaitRestored()
 
     private companion object {
         const val KEY_ALIAS = "ut-server-config"

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 UltimateTunes contributors
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<resources>
+    <!-- The library on the car screen (Android Auto). -->
+    <string name="car_home">Inicio</string>
+    <string name="car_playlists">Listas</string>
+    <string name="car_library">Biblioteca</string>
+    <string name="car_downloads">Descargas</string>
+    <string name="car_favourites">Favoritas</string>
+    <string name="car_recent_songs">Canciones recientes</string>
+    <string name="car_most_played">Las más escuchadas</string>
+    <string name="car_radios">Radio</string>
+    <string name="car_artists">Artistas</string>
+    <string name="car_albums">Álbumes</string>
+    <string name="car_songs">Canciones</string>
+    <string name="car_all_songs">Todas las canciones</string>
+    <string name="car_recently_played">Escuchados hace poco</string>
+    <string name="car_recently_added">Añadidos hace poco</string>
+</resources>

@@ -81,15 +81,19 @@ class OfflineCoverSync internal constructor(
         }
     }
 
-    private fun fetch(id: String): ByteArray? {
-        val url = api.coverArtUrl(CoverArtId(id), PlayableTrack.ARTWORK_PX) ?: return null
-        return try {
-            client.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                val image = response.body.contentType()?.type == "image"
-                if (response.isSuccessful && image) response.body.bytes() else null
-            }
-        } catch (ignored: IOException) {
-            null
+    private fun fetch(id: String): ByteArray? =
+        fetchCover(id, PlayableTrack.ARTWORK_PX, api, client)
+}
+
+/** The cover [id], [size] pixels, from the server; null when it cannot be read. Blocks. */
+internal fun fetchCover(id: String, size: Int, api: TunesApi, client: OkHttpClient): ByteArray? {
+    val url = api.coverArtUrl(CoverArtId(id), size) ?: return null
+    return try {
+        client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            val image = response.body.contentType()?.type == "image"
+            if (response.isSuccessful && image) response.body.bytes() else null
         }
+    } catch (ignored: IOException) {
+        null
     }
 }

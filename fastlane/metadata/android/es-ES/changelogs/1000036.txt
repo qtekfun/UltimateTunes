@@ -1,0 +1,2 @@
+Android Auto: tu biblioteca, listas y descargas en la pantalla del coche, con carátulas, búsqueda y voz. Activa «Fuentes desconocidas» en los ajustes de desarrollador de Android Auto para ver allí la app.
+El nombre bajo el icono sigue el idioma del móvil: Música.

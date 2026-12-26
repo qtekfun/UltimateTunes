@@ -337,4 +337,5 @@
         <item quantity="many">No se pudieron añadir %1$d canciones a “%2$s”.</item>
         <item quantity="other">No se pudieron añadir %1$d canciones a “%2$s”.</item>
     </plurals>
+    <string name="launcher_name">Música</string>
 </resources>

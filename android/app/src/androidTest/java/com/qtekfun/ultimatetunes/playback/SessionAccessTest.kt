@@ -14,6 +14,8 @@ import com.qtekfun.ultimatetunes.core.player.session.PlayerAssembly
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -34,6 +36,7 @@ class SessionAccessTest {
     @Inject
     lateinit var assembly: PlayerAssembly
 
+    private val scope = CoroutineScope(Dispatchers.Main)
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
 
@@ -79,7 +82,7 @@ class SessionAccessTest {
                 Bundle.EMPTY,
                 true
             )
-            commands = assembly.sessionCallback().onConnect(session, controller)
+            commands = assembly.sessionCallback(scope).onConnect(session, controller)
                 .availablePlayerCommands
             session.release()
             player.release()

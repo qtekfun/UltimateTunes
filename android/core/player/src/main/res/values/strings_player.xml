@@ -9,4 +9,6 @@
 <resources>
     <string name="player_downloads_channel">Downloads</string>
     <string name="player_downloads_channel_description">Progress of the music kept on this phone</string>
+    <!-- On the car screen, when no server is set. -->
+    <string name="player_car_not_connected">Open UltimateTunes on the phone and connect to your server.</string>
 </resources>

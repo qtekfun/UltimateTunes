@@ -160,7 +160,7 @@ Own design inspired by Apple Music, **without** Apple logos, icons, fonts or ass
 - Coverage: ≥ 85 % server and Android core; 100 % in the critical areas listed in CLAUDE.md.
 
 ## 9. Out of scope (v1)
-Android Auto, iOS client, plain YouTube as a source, transcoding of the library (the derived AAC copy for iPod sync is in scope, §11 2026-12-06), ListenBrainz/Last.fm scrobbling, OIDC/SSO, Chromecast, Play Store / F-Droid submission, public sharing links (podcasts left this list on 2026-11-27, RF-16). **Kubernetes deployment, PostgreSQL and Redis implementations** are designed for (§3) but delivered after 1.0 (PLAN phase 5).
+iOS client, plain YouTube as a source, transcoding of the library (the derived AAC copy for iPod sync is in scope, §11 2026-12-06), ListenBrainz/Last.fm scrobbling, OIDC/SSO, Chromecast, Play Store / F-Droid submission, public sharing links (podcasts left this list on 2026-11-27, RF-16; Android Auto on 2026-12-26, §11). **Kubernetes deployment, PostgreSQL and Redis implementations** are designed for (§3) but delivered after 1.0 (PLAN phase 5).
 
 ## 10. Known risks
 - **YouTube changes break yt-dlp or ytmusicapi** (PO tokens, JS challenges, IP blocks): worker isolated, yt-dlp auto-update, canary scheduled on the server with alert, `Downloader`/`MusicCatalog` interfaces to swap implementations. T03 measures the current state.
@@ -637,3 +637,11 @@ Reports in `docs/spikes/`. Where two reports disagreed, the text below is the de
 - **Only the worker's script may run WebAssembly** (`'wasm-unsafe-eval'` in its own Content-Security-Policy); the pages keep theirs. The runtime files come from the server (`UT_IPOD_WEB_DIR`).
 - **Session, not API key.** The page uses its own routes under `/web/ipods/sync/` (cookie and CSRF token) over the same service as `/ut/v1/ipod`. The device key is made in the browser; the serial number never leaves it.
 - **Safety in the browser.** The new library is built and checked in memory; then new songs, the library files and deletions are written in that order. The files that change are copied first into the browser's private storage; a failed or interrupted sync is put back from there.
+
+### Taken — Android Auto (T69, 2026-12-26)
+- **Android Auto is in scope** (owner, 2026-12-26). The phone app shows its library and player on the car screen through the media session; there is no separate car app. No new dependency: Media3 already has it.
+- **Outside Google Play it needs one setting on the phone.** Android Auto lists apps from other sources only after turning on *Unknown sources* in its developer settings.
+- **Who may read the library**: the app itself, controllers the system trusts, and the Android Auto app, checked by name, uid and being part of the system or signed with Google's certificates (taken from the AndroidX Car App Library allowlist). Any other app is refused the library as well as the queue.
+- **Four tabs**: Home, Playlists, Library and Downloads. Lists of more than 100 artists, albums or songs are split by letter. A song brings its whole list. With no connection only what is on the phone is listed.
+- **Covers** go through a read-only provider in the app (`content://`), for the same two apps; the address has the cover id and nothing else, never a key or the server's address.
+- **Search and voice**: the library first, then the server. An artist, playlist or album said by its exact name plays whole. "Play music" goes on with the queue kept on the server. Android Auto (Google) does the speech recognition and hands over the text. The same request from the assistant of the phone (`MEDIA_PLAY_FROM_SEARCH`) can come from any app, so only the library answers it and the server is not asked to search or download.

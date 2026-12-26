@@ -14,7 +14,7 @@ Your own music streaming service, on your own hardware. Search for any song and 
 - **Server** (Docker): speaks the [OpenSubsonic](https://opensubsonic.netlify.app/) API, keeps a tagged library, and fetches from YouTube Music whatever it does not have yet, streaming it while it downloads.
 - **Web player** at the server's home page (`/`): Listen Now, Radio, Library, Search, playlists, playlist import, synced lyrics and a queue, in any browser. You sign in with your password; no API key ever reaches the browser. See [docs/web-player.md](docs/web-player.md).
 - **Admin panel** (`/admin`, LAN/Tailscale only by default): users, per-device API keys with a QR code for the app, the download queue, the library, yt-dlp status, audit log and ntfy/webhook notifications.
-- **Android app**: the player for your own server, which caches every song it plays to save mobile data, with offline downloads, export to the phone, synced lyrics, radio and playlist import.
+- **Android app**: the player for your own server, which caches every song it plays to save mobile data, with offline downloads, export to the phone, synced lyrics, radio and playlist import. It also works with **Android Auto** (turn on *Unknown sources* in the developer settings of Android Auto).
 - Works with other OpenSubsonic apps that search on the server.
 - Multi-user, one revocable key per device. Free software, no ads, no tracking: the app talks only to your server (the one exception is the optional **Sign in to YouTube** page in Settings, which you open yourself and whose session goes only to your server; see [docs/admin-guide.md](docs/admin-guide.md)).
 

@@ -18,12 +18,17 @@
     <!-- Pending downloads resume after a reboot (Media3's platform scheduler). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- To check that the app asking for the library is the real Android Auto (ControllerPolicy). -->
+    <queries>
+        <package android:name="com.google.android.projection.gearhead" />
+    </queries>
+
     <application>
         <!--
           Exported without a permission on purpose: the system UI, Bluetooth and headsets control
           playback through it (the MediaSessionService contract). Apps the system does not trust
           (trusted: system, MEDIA_CONTENT_CONTROL holders and enabled notification listeners)
-          cannot change the queue (PlayerAssembly.sessionCallback).
+          cannot change the queue or read the library (SessionCallback).
         -->
         <service
             android:name="com.qtekfun.ultimatetunes.core.player.session.PlaybackService"
@@ -32,6 +37,8 @@
             tools:ignore="ExportedService">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <!-- Browsing the library, for Android Auto (SessionCallback says who may). -->
+                <action android:name="androidx.media3.session.MediaLibraryService" />
             </intent-filter>
         </service>
 
